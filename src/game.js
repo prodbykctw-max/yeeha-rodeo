@@ -94,8 +94,8 @@ function initAudio() {
   const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
   let v = 0; for (let i = 0; i < len; i++) { v = v * .985 + (Math.random() - .5) * .12; d[i] = v; }
   const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 850; bp.Q.value = .4;
-  crowdG = AC.createGain(); crowdG.gain.value = .07;
+  const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 420; bp.Q.value = .3;
+  crowdG = AC.createGain(); crowdG.gain.value = .028;
   src.connect(bp); bp.connect(crowdG); crowdG.connect(master); src.start();
 }
 function sBurst(dur, freq, gain, type) {
@@ -107,25 +107,25 @@ function sBurst(dur, freq, gain, type) {
   const gn = AC.createGain(); gn.gain.setValueAtTime(gain, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + dur);
   s.connect(f); f.connect(gn); gn.connect(master); s.start();
 }
-function sThud(big) { if (!AC) return; sBurst(.14, 160, big ? .5 : .22); const t0 = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
-  o.frequency.setValueAtTime(big ? 95 : 75, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + .16);
-  gn.gain.setValueAtTime(big ? .5 : .25, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + .18);
+function sThud(big) { if (!AC) return; sBurst(.1, 140, big ? .28 : .12); const t0 = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.frequency.setValueAtTime(big ? 85 : 70, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + .12);
+  gn.gain.setValueAtTime(big ? .26 : .13, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + .14);
   o.connect(gn); gn.connect(master); o.start(); o.stop(t0 + .2); }
 function sWhoosh() { if (!AC) return; const t0 = AC.currentTime;
   const n = Math.floor(AC.sampleRate * .32), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
   const s = AC.createBufferSource(); s.buffer = b;
   const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(1500, t0 + .3);
-  const gn = AC.createGain(); gn.gain.value = .22; s.connect(f); f.connect(gn); gn.connect(master); s.start(); }
+  const gn = AC.createGain(); gn.gain.value = .1; s.connect(f); f.connect(gn); gn.connect(master); s.start(); }
 function sSting() { if (!AC) return; const t0 = AC.currentTime;
   for (const [fr, dt2] of [[440, 0], [554, .06], [659, .12]]) { const o = AC.createOscillator(), gn = AC.createGain();
-    o.type = 'sawtooth'; o.frequency.value = fr;
-    gn.gain.setValueAtTime(.0001, t0 + dt2); gn.gain.exponentialRampToValueAtTime(.16, t0 + dt2 + .03); gn.gain.exponentialRampToValueAtTime(.001, t0 + dt2 + .6);
+    o.type = 'triangle'; o.frequency.value = fr;
+    gn.gain.setValueAtTime(.0001, t0 + dt2); gn.gain.exponentialRampToValueAtTime(.11, t0 + dt2 + .03); gn.gain.exponentialRampToValueAtTime(.001, t0 + dt2 + .55);
     o.connect(gn); gn.connect(master); o.start(t0 + dt2); o.stop(t0 + dt2 + .7); }
   sCheer(.9); }
 function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;
   crowdG.gain.cancelScheduledValues(t0); crowdG.gain.setValueAtTime(crowdG.gain.value, t0);
-  crowdG.gain.linearRampToValueAtTime(.07 + .3 * (amt || .6), t0 + .25); crowdG.gain.linearRampToValueAtTime(.07, t0 + 1.6); }
+  crowdG.gain.linearRampToValueAtTime(.028 + .16 * (amt || .6), t0 + .25); crowdG.gain.linearRampToValueAtTime(.028, t0 + 1.6); }
 // ---------- input ----------
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); keys[e.key] = 1; if (e.key === ' ') { if (S.over) restart(); else if (mode === 'bull') doBuck(); } });
@@ -232,7 +232,7 @@ function step(dt) {
       lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * (lg.hind ? -.8 : .8);
     }
     bull.tail.rotation.x = .4 + .35 * Math.sin(3 * T); bull.head.rotation.x = -pitch * .5 + .15 * Math.sin(2 * T);
-    const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.07, 130, .09); }
+    const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.06, 120, .04); }
   }
   // rider counters the bull
   const rlx = mode === 'bull' ? Math.max(-1, Math.min(1, pitch * 1.15)) * .5 : lean.x * .42 + (S.bf || 0) * .35;
@@ -299,8 +299,17 @@ function camStep() {
   if (S.shake > 0) { cam.position.x += (Math.random() - .5) * .14 * S.shake; cam.position.y += (Math.random() - .5) * .11 * S.shake; }
 }
 // ---------- loop ----------
+let lastT = performance.now(), acc = 0;
+const STEP = 1 / 60;
 function frame() {
-  if (!MANUAL && !paused) { const dt = 1 / 60; S.over ? fallStep(dt) : step(dt); camStep(); post.comp.render(); }
+  const now = performance.now(); let dt = (now - lastT) / 1000; lastT = now;
+  if (dt > .12) dt = .12; if (dt < 0) dt = 0;
+  if (!MANUAL && !paused) {
+    acc += dt; let n = 0;
+    while (acc >= STEP && n < 8) { S.over ? fallStep(STEP) : step(STEP); acc -= STEP; n++; }
+    if (n === 8) acc = 0;
+    camStep(); post.comp.render();
+  } else { acc = 0; }
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); });
