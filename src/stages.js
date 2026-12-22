@@ -109,9 +109,15 @@ export function buildClub(scene, L, rng, lite) {
 export function buildRodeo(scene, L, rng, lite) {
   const g = new THREE.Group(); scene.add(g); const R = L.rodeo;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - R.sky.elev * Math.PI / 180, R.sky.az * Math.PI / 180);
+  let envScene = null;
   if (R.gradSky) {
     const gt = tex(64, 512, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, R.gradSky[0]); gr.addColorStop(.45, R.gradSky[1]); gr.addColorStop(.8, R.gradSky[2]); gr.addColorStop(1, R.gradSky[3]); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(2200, 32, 24), new THREE.MeshBasicMaterial({ map: gt, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); dome.position.y = -40; g.add(dome);
+    envScene = new THREE.Scene();
+    const esky = new Sky(); esky.scale.setScalar(4500); const eu = esky.material.uniforms;
+    eu.turbidity.value = R.sky.turb; eu.rayleigh.value = R.sky.ray; eu.mieCoefficient.value = R.sky.mie; eu.mieDirectionalG.value = R.sky.g; eu.sunPosition.value.copy(sunDir);
+    envScene.add(esky);
+    const egnd = new THREE.Mesh(new THREE.CircleGeometry(2000, 24), new THREE.MeshBasicMaterial({ color: R.dirt })); egnd.rotation.x = -Math.PI / 2; envScene.add(egnd);
   } else {
     const sky = new Sky(); sky.scale.setScalar(4500); const su = sky.material.uniforms; su.turbidity.value = R.sky.turb; su.rayleigh.value = R.sky.ray; su.mieCoefficient.value = R.sky.mie; su.mieDirectionalG.value = R.sky.g; su.sunPosition.value.copy(sunDir); g.add(sky);
   }
@@ -163,6 +169,6 @@ export function buildRodeo(scene, L, rng, lite) {
   scene.fog = new THREE.FogExp2(R.fog, R.fogD);
   // dust
   const dust = tex(128, 128, (x) => { const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,225,190,.5)'); gr.addColorStop(1, 'rgba(255,225,190,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); });
-  for (let i = 0; i < (R.floodOn ? 46 : 12); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dust, color: R.dustCol, transparent: true, opacity: (R.floodOn ? .1 : .05) + rng() * (R.floodOn ? .22 : .07), depthWrite: false })); s.position.set((rng() - .5) * 9, .4 + rng() * 1.1, (rng() - .5) * 7 - 1.2); const sc = 1.4 + rng() * 2.4; s.scale.set(sc, sc * .6, 1); g.add(s); }
-  return { g, sunDir };
+  for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dust, color: R.dustCol, transparent: true, opacity: .04 + rng() * .07, depthWrite: false })); s.position.set((rng() - .5) * 9, .4 + rng() * 1.1, (rng() - .5) * 7 - 1.2); const sc = 1.4 + rng() * 2.4; s.scale.set(sc, sc * .6, 1); g.add(s); }
+  return { g, sunDir, envScene };
 }

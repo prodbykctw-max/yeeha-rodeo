@@ -61,9 +61,9 @@ function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool
 function buildWorld() {
   scene = new THREE.Scene(); rng = mulberry(7); L = LOOKS[look];
   if (stageName === 'club') stageObj = buildClub(scene, L, rng, LITE); else stageObj = buildRodeo(scene, L, rng, LITE);
-  const old = scene.environment; scene.environment = pm.fromScene(scene, .02, .1, 200).texture; if (old) old.dispose();
-  scene.environmentIntensity = stageName === 'club' ? .35 : (look === 'bayonetta' ? .45 : .7);
-  renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .7) : 1.0;
+  const old = scene.environment; scene.environment = pm.fromScene((stageObj && stageObj.envScene) || scene, .02, .1, 200).texture; if (old) old.dispose();
+  scene.environmentIntensity = stageName === 'club' ? .35 : (look === 'bayonetta' ? .45 : .5);
+  renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
   mech = null; bull = null;
   if (stageName === 'club') { mech = buildMech(look); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
   else { bull = buildBull(look); scene.add(bull.root); mount = bull.seat; }
