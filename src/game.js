@@ -22,6 +22,7 @@ const css = document.createElement('style'); css.textContent = `
   .pill{position:absolute;padding:7px 14px;border-radius:20px;background:rgba(10,6,16,.55);backdrop-filter:blur(6px);font-weight:700;letter-spacing:.06em;font-size:14px}
   #time{top:12px;left:12px;font-size:18px}
   #pauseBtn{top:12px;left:90px;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.25)}
+  #sndBtn{top:12px;left:140px;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.25)}
   #best{top:12px;left:50%;transform:translateX(-50%);color:#ffd27a}
   #stageBtn,#lookBtn,#modeBtn{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.25)}
   #stageBtn{top:12px;right:12px} #lookBtn{top:56px;right:12px} #modeBtn{top:100px;right:12px;background:rgba(64,10,40,.6)}
@@ -45,7 +46,7 @@ const css = document.createElement('style'); css.textContent = `
   #tip{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.65;text-align:center}`;
 document.head.appendChild(css);
 const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
-  <div id="time" class="pill">0.0s</div><div id="pauseBtn" class="pill">II</div><div id="best" class="pill">BEST 0.0s</div>
+  <div id="time" class="pill">0.0s</div><div id="pauseBtn" class="pill">II</div><div id="sndBtn" class="pill">\u266A</div><div id="best" class="pill">BEST 0.0s</div>
   <div id="stageBtn" class="pill">STAGE: CLUB</div><div id="lookBtn" class="pill">LOOK: FRAZETTA</div><div id="modeBtn" class="pill">MODE: RIDE</div>
   <div id="gripLbl">GRIP</div><div id="stamWrap"><div id="stam"></div></div><div id="gripWrap"><div id="grip"></div></div>
   <div id="banner">YEEHA!</div><div id="sub"></div><div id="cue"></div><div id="puck"><div id="dot"></div></div>
@@ -84,12 +85,53 @@ function buildWorld() {
 }
 function banner(big, small) { $('banner').textContent = big; $('banner').classList.toggle('show', !!big); $('sub').textContent = small; $('sub').classList.toggle('show', !!small); }
 
+// ---------- sound ----------
+let AC = null, master = null, crowdG = null, sndOn = true;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = AC.createGain(); master.gain.value = sndOn ? .8 : 0; master.connect(AC.destination);
+  const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  let v = 0; for (let i = 0; i < len; i++) { v = v * .985 + (Math.random() - .5) * .12; d[i] = v; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 850; bp.Q.value = .4;
+  crowdG = AC.createGain(); crowdG.gain.value = .07;
+  src.connect(bp); bp.connect(crowdG); crowdG.connect(master); src.start();
+}
+function sBurst(dur, freq, gain, type) {
+  if (!AC) return; const t0 = AC.currentTime;
+  const n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(); s.buffer = b;
+  const f = AC.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq, t0);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(gain, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+  s.connect(f); f.connect(gn); gn.connect(master); s.start();
+}
+function sThud(big) { if (!AC) return; sBurst(.14, 160, big ? .5 : .22); const t0 = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
+  o.frequency.setValueAtTime(big ? 95 : 75, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + .16);
+  gn.gain.setValueAtTime(big ? .5 : .25, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + .18);
+  o.connect(gn); gn.connect(master); o.start(); o.stop(t0 + .2); }
+function sWhoosh() { if (!AC) return; const t0 = AC.currentTime;
+  const n = Math.floor(AC.sampleRate * .32), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+  const s = AC.createBufferSource(); s.buffer = b;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(1500, t0 + .3);
+  const gn = AC.createGain(); gn.gain.value = .22; s.connect(f); f.connect(gn); gn.connect(master); s.start(); }
+function sSting() { if (!AC) return; const t0 = AC.currentTime;
+  for (const [fr, dt2] of [[440, 0], [554, .06], [659, .12]]) { const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = 'sawtooth'; o.frequency.value = fr;
+    gn.gain.setValueAtTime(.0001, t0 + dt2); gn.gain.exponentialRampToValueAtTime(.16, t0 + dt2 + .03); gn.gain.exponentialRampToValueAtTime(.001, t0 + dt2 + .6);
+    o.connect(gn); gn.connect(master); o.start(t0 + dt2); o.stop(t0 + dt2 + .7); }
+  sCheer(.9); }
+function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;
+  crowdG.gain.cancelScheduledValues(t0); crowdG.gain.setValueAtTime(crowdG.gain.value, t0);
+  crowdG.gain.linearRampToValueAtTime(.07 + .3 * (amt || .6), t0 + .25); crowdG.gain.linearRampToValueAtTime(.07, t0 + 1.6); }
 // ---------- input ----------
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
-addEventListener('keydown', e => { keys[e.key] = 1; if (e.key === ' ') { if (S.over) restart(); else if (mode === 'bull') doBuck(); } });
+addEventListener('keydown', e => { initAudio(); keys[e.key] = 1; if (e.key === ' ') { if (S.over) restart(); else if (mode === 'bull') doBuck(); } });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 let touchO = null, touchT = 0;
-addEventListener('pointerdown', e => { if (e.target.closest('#stageBtn,#lookBtn,#modeBtn,#pauseBtn')) return; if (S.over) { restart(); return; } if (paused) return; touchO = [e.clientX, e.clientY]; touchT = performance.now(); });
+addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#stageBtn,#lookBtn,#modeBtn,#pauseBtn,#sndBtn')) return; if (S.over) { restart(); return; } if (paused) return; touchO = [e.clientX, e.clientY]; touchT = performance.now(); });
 addEventListener('pointermove', e => { if (touchO) { tgt.z = Math.max(-1, Math.min(1, (e.clientX - touchO[0]) / 70)); tgt.x = Math.max(-1, Math.min(1, (e.clientY - touchO[1]) / 70)); } });
 addEventListener('pointerup', e => { if (touchO && mode === 'bull' && !S.over && performance.now() - touchT < 220 && Math.hypot(e.clientX - touchO[0], e.clientY - touchO[1]) < 14) doBuck(); touchO = null; tgt.x = tgt.z = 0; });
 $('stageBtn').addEventListener('click', () => { stageName = stageName === 'club' ? 'rodeo' : 'club'; buildWorld(); });
@@ -99,12 +141,13 @@ function restart() { buildWorld(); }
 let paused = false;
 function setPaused(p) { if (S.over) p = false; paused = p; $('pauseBtn').textContent = paused ? '\u25B6' : 'II'; if (paused) banner('PAUSED', 'tap the \u25B6 to keep riding'); else if (!S.over) banner('', ''); }
 $('pauseBtn').addEventListener('click', () => setPaused(!paused));
+$('sndBtn').addEventListener('click', () => { initAudio(); sndOn = !sndOn; if (master) master.gain.value = sndOn ? .8 : 0; $('sndBtn').style.opacity = sndOn ? 1 : .45; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 
 // ---------- sim ----------
 function doBuck() {
   if (S.cool > 0 || S.stam < .25 || S.over) return;
-  S.cool = .45; S.stam = Math.max(0, S.stam - .24);
+  S.cool = .45; S.stam = Math.max(0, S.stam - .24); sWhoosh();
   S.pv += 7.5 + 2 * Math.random();
   const apex = Math.min(1, Math.max(0, -S.pitch) * 3.2);   // buck while she's pitched forward = big hit
   const drain = .09 + .16 * apex;
@@ -135,14 +178,14 @@ function step(dt) {
       const dirs = [{ n: 'fwd', mx: 0, mf: 1, cue: '\u2B07 LEAN BACK' }, { n: 'back', mx: 0, mf: -1, cue: '\u2B06 LEAN FORWARD' }, { n: 'left', mx: -1, mf: 0, cue: '\u27A1 LEAN RIGHT' }, { n: 'right', mx: 1, mf: 0, cue: '\u2B05 LEAN LEFT' }];
       const d = dirs[(Math.random() * 4) | 0];
       const chain = S.chainNext; S.chainNext = false;
-      S.move = { ...d, phase: 'windup', p: 0, wT: Math.max(.24, (.70 - S.t * .035)) * (chain ? .55 : 1), aT: .6, imp: 1.2 + Math.min(1.25, S.t * .085) };
+      S.move = { ...d, phase: 'windup', p: 0, wT: Math.max(.32, (.72 - S.t * .02)) * (chain ? .6 : 1), aT: .6, imp: 1.2 + Math.min(1.0, S.t * .055) };
       $('cue').textContent = d.cue; $('cue').className = 'show';
     }
     // run the move
     let mp = 0, mx = 0, mf = 0, coil = 0;
     if (S.move) {
       const m = S.move; m.p += dte;
-      if (m.phase === 'windup') { coil = Math.min(1, m.p / m.wT); if (m.p >= m.wT) { m.phase = 'active'; m.p = 0; } }
+      if (m.phase === 'windup') { coil = Math.min(1, m.p / m.wT); if (m.p >= m.wT) { m.phase = 'active'; m.p = 0; sWhoosh(); } }
       else if (m.phase === 'active') {
         mp = Math.min(1, m.p / m.aT); mx = m.mx; mf = m.mf;
         // throw shoves the dot; bracing the called way cancels it
@@ -154,9 +197,9 @@ function step(dt) {
         S.bvf += mf * k * dt; S.bvx += mx * k * dt;
         const good = brace > .35;
         $('cue').className = 'show ' + (good ? 'good' : (Math.abs(lean.x) + Math.abs(lean.z) > .4 ? 'bad' : ''));
-        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; $('cue').className = ''; S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3());
-          const comboP = Math.min(.55, Math.max(0, (S.t - 5) * .06));
-          if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .12; } else { S.nextMove = Math.max(.4, 1.8 - S.t * .09); } }
+        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; $('cue').className = ''; S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
+          const comboP = Math.min(.4, Math.max(0, (S.t - 9) * .045));
+          if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = Math.max(.55, 1.9 - S.t * .06); } }
       }
     }
     // balance dot physics (lean only matters while the move hits)
@@ -189,6 +232,7 @@ function step(dt) {
       lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * (lg.hind ? -.8 : .8);
     }
     bull.tail.rotation.x = .4 + .35 * Math.sin(3 * T); bull.head.rotation.x = -pitch * .5 + .15 * Math.sin(2 * T);
+    const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.07, 130, .09); }
   }
   // rider counters the bull
   const rlx = mode === 'bull' ? Math.max(-1, Math.min(1, pitch * 1.15)) * .5 : lean.x * .42 + (S.bf || 0) * .35;
@@ -198,12 +242,12 @@ function step(dt) {
   rider.armHat.rotation.z = .25 * Math.sin(5.5 * T) * I;
   rider.torso.rotation.y = .12 * Math.sin(2.6 * T);
   if (mode === 'ride' && S.ride >= 8 && !S.q8) { S.q8 = true; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
-  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 7); if (gear > (S.gear || 1)) { S.gear = gear; banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
+  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t;
   puffStep(dt); updHud();
 }
 function throwRider() {
-  S.over = true; S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
+  S.over = true; sSting(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);
   banner('YEEHA!', 'THREW HER IN ' + S.ride.toFixed(1) + 's — tap to go again');
 }
@@ -214,7 +258,7 @@ function detachRider(kick) {
   S.spinX = -(2.6 + Math.random() * 1.6); S.spinZ = (Math.random() - .5) * 3.4; S.bounces = 0; S.shake = .9;
 }
 function fall() {
-  S.over = true; S.fell = true; S.best = Math.max(S.best, S.ride); $('cue').className = '';
+  S.over = true; S.fell = true; sCheer(.5); S.best = Math.max(S.best, S.ride); $('cue').className = '';
   detachRider(0);
   banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride.toFixed(1) + 's — tap to ride again');
 }
@@ -237,8 +281,8 @@ function fallStep(dt) {
   rider.root.position.addScaledVector(S.fallV, dt);
   rider.root.rotation.x += (S.spinX || -3.2) * dt; rider.root.rotation.z += (S.spinZ || 0) * dt;
   if (rider.root.position.y <= .25) {
-    if (S.bounces < 1 && Math.abs(S.fallV.y) > 2.2) { S.bounces++; rider.root.position.y = .25; S.fallV.y = Math.abs(S.fallV.y) * .34; S.fallV.x *= .55; S.fallV.z *= .55; S.spinX *= .4; S.spinZ *= .4; dustBurst(rider.root.position); S.shake = Math.max(S.shake, .45); }
-    else { rider.root.position.y = .25; if (S.puffT < 0 && S.bounces === 0) dustBurst(rider.root.position); S.fallV = null; rider.root.rotation.x = -1.35; rider.root.rotation.z *= .3; }
+    if (S.bounces < 1 && Math.abs(S.fallV.y) > 2.2) { S.bounces++; sThud(true); rider.root.position.y = .25; S.fallV.y = Math.abs(S.fallV.y) * .34; S.fallV.x *= .55; S.fallV.z *= .55; S.spinX *= .4; S.spinZ *= .4; dustBurst(rider.root.position); S.shake = Math.max(S.shake, .45); }
+    else { rider.root.position.y = .25; if (S.puffT < 0 && S.bounces === 0) { dustBurst(rider.root.position); sThud(true); } S.fallV = null; rider.root.rotation.x = -1.35; rider.root.rotation.z *= .3; }
   }
 }
 function updHud() {

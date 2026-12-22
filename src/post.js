@@ -24,7 +24,7 @@ export function makePost(renderer, scene, camera, L, W, Hh, lite) {
   const rt = new THREE.WebGLRenderTarget(W, Hh, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 });
   const comp = new EffectComposer(renderer, rt); comp.setSize(W, Hh);
   comp.addPass(new RenderPass(scene, camera));
-  comp.addPass(new UnrealBloomPass(new THREE.Vector2(lite ? W >> 1 : W, lite ? Hh >> 1 : Hh), L.bloom[0] * (lite ? .85 : 1), L.bloom[1], L.bloom[2]));
+  comp.addPass(new UnrealBloomPass(new THREE.Vector2(lite ? W >> 1 : W, lite ? Hh >> 1 : Hh), L.bloom[0] * (lite ? .6 : 1), L.bloom[1], L.bloom[2]));
   let bokeh = { enabled: false, uniforms: { focus: { value: 6 } } };
   if (!lite) { bokeh = new BokehPass(scene, camera, { focus: L.focus || 6, aperture: L.aperture || .00018, maxblur: L.maxblur || .012 }); comp.addPass(bokeh); }
   comp.addPass(new OutputPass());
