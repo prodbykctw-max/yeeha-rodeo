@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildBull, buildRider } from './actors.js';
 import { buildClub, buildRodeo, buildMech } from './stages.js';
 import { makePost } from './post.js';
-import { mulberry } from './crowd.js';
+import { mulberry, crowdStep } from './crowd.js';
 import { LOOKS } from './looks.js';
 
 const q = new URLSearchParams(location.search);
@@ -51,7 +51,7 @@ const css = document.createElement('style'); css.textContent = `
   #banner.show{opacity:1;transform:scale(1)}
   #sub{position:absolute;top:56%;left:0;right:0;text-align:center;font-size:17px;font-weight:700;opacity:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.8)}
   #sub.show{opacity:.95}
-  #tip{position:absolute;bottom:calc(136px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6}
+  #tip{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6}
   /* ----- overlays ----- */
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
     background:linear-gradient(180deg,rgba(8,4,14,.25) 0%,rgba(8,4,14,.62) 70%,rgba(8,4,14,.88) 100%);opacity:0;pointer-events:none;transition:opacity .3s}
@@ -86,6 +86,14 @@ const css = document.createElement('style'); css.textContent = `
   #sheet.show{transform:translate(-50%,0)}
   .shLbl{font-size:10.5px;letter-spacing:.3em;opacity:.65;margin:10px 0 6px}
   #sheetClose{position:absolute;top:10px;right:14px;font-size:22px;opacity:.7;cursor:pointer;padding:4px 8px}
+  #buckBtn{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;
+    display:none;align-items:center;justify-content:center;font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,#ffe28a,#ffb02a 70%,#d98a18);border:3px solid rgba(255,255,255,.4);
+    box-shadow:0 5px 0 #9a5a10,0 8px 22px rgba(255,176,42,.35);transition:transform .1s,border-color .2s}
+  #buckBtn:active{transform:scale(.92) translateY(3px)}
+  #buckBtn.hot{animation:bpulse .5s infinite alternate;border-color:#7dff9a}
+  #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
+  @keyframes bpulse{from{box-shadow:0 5px 0 #9a5a10,0 0 14px rgba(125,255,154,.5)}to{box-shadow:0 5px 0 #9a5a10,0 0 34px rgba(125,255,154,.95)}}
   @media (max-height:520px){
     #logo{font-size:44px}
     #tag{font-size:9px;margin:4px 14px 8px}
@@ -102,9 +110,11 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="cue" class="disp"></div><div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
   <div id="tip"></div>
   <div id="gripLbl" style="display:none"></div>
-  <div id="stamWrap" style="position:absolute;bottom:calc(136px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(240px,50vw);height:7px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;display:none"><div id="stam" style="height:100%;width:100%;background:linear-gradient(90deg,#49d0ff,#a0ffd0)"></div></div>
-  <div id="gripWrap" style="position:absolute;bottom:calc(112px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(340px,70vw);height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);overflow:hidden;display:none"><div id="grip" style="height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#ff2a6a,#ffd24a)"></div></div>
+  <div id="gripWrap" style="position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);overflow:hidden;display:none"><div id="grip" style="height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#ff2a6a,#ffd24a)"></div></div>
+  <div id="stamWrap" style="position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:7px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;display:none"><div id="stam" style="height:100%;width:100%;background:linear-gradient(90deg,#49d0ff,#a0ffd0)"></div></div>
+  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:10px;letter-spacing:.24em;color:#ffb7cd;display:none">HER GRIP</div>
   <div id="puck"><div id="dot"></div></div>
+  <div id="buckBtn" class="disp">BUCK</div>
   <div id="count" class="disp"></div>
   <div id="menu" class="ov show">
     <div style="flex:1"></div>
@@ -136,7 +146,7 @@ const $ = id => document.getElementById(id);
 // ---------- world ----------
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
-function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false }; }
+function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, spinM: 0, coil: 0, cueHot: false }; }
 function buildWorld() {
   scene = new THREE.Scene(); rng = mulberry(7); L = LOOKS[look];
   if (stageName === 'club') stageObj = buildClub(scene, L, rng, LITE); else stageObj = buildRodeo(scene, L, rng, LITE);
@@ -159,14 +169,48 @@ function buildWorld() {
   syncSegs();
   $('stamWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('gripWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
-  $('puck').style.display = mode === 'ride' && ui === 'play' ? 'block' : 'none'; $('cue').className = '';
-  $('tip').textContent = mode === 'bull' ? 'steer with a drag \u00B7 tap to BUCK' : 'lean the way the arrow says';
+  $('barLbl').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
+  $('puck').style.display = mode === 'ride' && ui === 'play' ? 'block' : 'none'; $('buckBtn').style.display = mode === 'bull' && ui === 'play' ? 'flex' : 'none'; $('cue').className = '';
+  $('tip').textContent = mode === 'bull' ? 'drag to spin her \u00B7 hit BUCK when she dips' : 'lean the way the arrow says';
   banner('', ''); updHud();
 }
 function banner(big, small) { $('banner').textContent = big; $('banner').classList.toggle('show', !!big); $('sub').textContent = small; $('sub').classList.toggle('show', !!small); }
 
 // ---------- sound ----------
-let AC = null, master = null, crowdG = null, sndOn = true;
+let AC = null, master = null, crowdG = null, sndOn = true, musicG = null, musicT0 = 0;
+const BPM = 140;
+function musicBeat() { return AC ? (AC.currentTime - musicT0) * (BPM / 60) : performance.now() / 1000 * (BPM / 60); }
+// original yeehaw-trap loop, synthesized from scratch (no samples, no copyrighted audio)
+function renderMusic(ctx) {
+  const sr = ctx.sampleRate, spb = 60 / BPM, stepT = spb / 4, bars = 4;
+  const len = Math.round(bars * 4 * spb * sr), buf = ctx.createBuffer(2, len, sr);
+  const Lc = buf.getChannelData(0), Rc = buf.getChannelData(1);
+  const mix = (t, s, pan, g) => { const o = Math.round(t * sr); for (let j = 0; j < s.length; j++) { const k = o + j; if (k < len) { const v = s[j] * g; Lc[k] += v * (1 - pan); Rc[k] += v * pan; } } };
+  const kick = () => { const n = Math.round(.3 * sr), s = new Float32Array(n); let p = 0; for (let j = 0; j < n; j++) { const t = j / sr, f = 150 * Math.exp(-t * 16) + 42; p += 6.283 * f / sr; s[j] = Math.tanh(Math.sin(p) * 2.4) * Math.exp(-t * 7); } return s; };
+  const hat = (open) => { const n = Math.round((open ? .16 : .05) * sr), s = new Float32Array(n); let pr = 0; for (let j = 0; j < n; j++) { const w = Math.random() * 2 - 1; s[j] = (w - pr) * Math.exp(-j / sr * (open ? 26 : 95)); pr = w; } return s; };
+  const clap = () => { const n = Math.round(.22 * sr), s = new Float32Array(n); let lp = 0; for (let j = 0; j < n; j++) { const t = j / sr; const rt = (t < .01 || (t > .014 && t < .024) || t > .028) ? 1 : .25; lp = lp * .72 + (Math.random() * 2 - 1) * .28; s[j] = lp * rt * Math.exp(-t * 17); } return s; };
+  const bass = (f, dur) => { const n = Math.round(dur * sr), s = new Float32Array(n); let p = 0; for (let j = 0; j < n; j++) { const t = j / sr; p += 6.283 * (f * (1 + .25 * Math.exp(-t * 30))) / sr; s[j] = Math.tanh(Math.sin(p) * 1.8) * Math.exp(-t * 3.2); } return s; };
+  const pluck = (f, dur) => { const n = Math.round(dur * sr), N = Math.max(2, Math.round(sr / f)), d = new Float32Array(N), s = new Float32Array(n); for (let j = 0; j < N; j++) d[j] = Math.random() * 2 - 1; let ix = 0; for (let j = 0; j < n; j++) { const c = d[ix], nx = d[(ix + 1) % N]; d[ix] = .5 * (c + nx) * .995; s[j] = c * Math.exp(-j / sr * 2.0); ix = (ix + 1) % N; } return s; };
+  const A3 = 220, C4 = 261.63, D4 = 293.66, E4 = 329.63, G4 = 392, A4 = 440, G3 = 196, B3 = 246.94, C5 = 523.25;
+  const lead = [
+    [[0, A3], [2, C4], [4, E4], [6, A4], [8, G4], [10, E4], [12, C4], [14, E4]],
+    [[0, A3], [2, E4], [3, G4], [4, A4], [6, G4], [8, E4], [10, C4], [12, A3], [14, G3]],
+    [[0, C4], [2, E4], [4, G4], [6, C5], [8, A4], [10, G4], [12, E4], [14, D4]],
+    [[0, G3], [2, B3], [4, D4], [6, G4], [8, A4], [10, G4], [12, E4], [13, D4], [14, B3]]];
+  const roots = [[55, [0, 10]], [55, [0, 6, 10]], [65.41, [0, 10]], [49, [0, 8, 11]]];
+  for (let bar = 0; bar < bars; bar++) {
+    const b0 = bar * 4 * spb;
+    for (const st of (bar === 3 ? [0, 6, 10, 13] : [0, 6, 10])) mix(b0 + st * stepT, kick(), .5, .8);
+    mix(b0 + 8 * stepT, clap(), .44, .4);
+    for (let st = 0; st < 16; st++) { if (st === 14) mix(b0 + st * stepT, hat(true), .62, .2); else mix(b0 + st * stepT, hat(false), .62, st % 2 ? .14 : .22); }
+    if (bar === 1 || bar === 3) { mix(b0 + 12.5 * stepT, hat(false), .66, .14); mix(b0 + 13.5 * stepT, hat(false), .58, .14); }
+    for (const [f, sts] of [roots[bar]]) for (const st of sts) mix(b0 + st * stepT, bass(f, .42), .5, .55);
+    for (const [st, f] of lead[bar]) mix(b0 + st * stepT, pluck(f, .5), .58, .5);
+  }
+  let pk = 0; for (let j = 0; j < len; j++) { const a = Math.max(Math.abs(Lc[j]), Math.abs(Rc[j])); if (a > pk) pk = a; }
+  if (pk > 1) { const g = .98 / pk; for (let j = 0; j < len; j++) { Lc[j] *= g; Rc[j] *= g; } }
+  return buf;
+}
 function initAudio() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -177,6 +221,7 @@ function initAudio() {
   const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 420; bp.Q.value = .3;
   crowdG = AC.createGain(); crowdG.gain.value = .028;
   src.connect(bp); bp.connect(crowdG); crowdG.connect(master); src.start();
+  try { const mb = renderMusic(AC); musicG = AC.createGain(); musicG.gain.value = .15; const ms = AC.createBufferSource(); ms.buffer = mb; ms.loop = true; ms.connect(musicG); musicG.connect(master); ms.start(); musicT0 = AC.currentTime; const md = mb.getChannelData(0); let sq = 0, np = 0; for (let i = 0; i < md.length; i += 97) { sq += md[i] * md[i]; np++; } window.__music = { dur: +mb.duration.toFixed(2), rms: +Math.sqrt(sq / np).toFixed(4) }; } catch (e) { window.__music = { err: String(e) }; }
 }
 function sBurst(dur, freq, gain, type) {
   if (!AC) return; const t0 = AC.currentTime;
@@ -211,7 +256,7 @@ const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); keys[e.key] = 1; if (e.key === ' ' && ui === 'play' && !S.over && mode === 'bull') doBuck(); });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 let touchO = null, touchT = 0;
-addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#menu,#sheet,#overCard,#gearBtn')) return; if (ui !== 'play' || S.over || paused) return; touchO = [e.clientX, e.clientY]; touchT = performance.now(); });
+addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return; if (ui !== 'play' || S.over || paused) return; touchO = [e.clientX, e.clientY]; touchT = performance.now(); });
 addEventListener('pointermove', e => { if (touchO) { tgt.z = Math.max(-1, Math.min(1, (e.clientX - touchO[0]) / 70)); tgt.x = Math.max(-1, Math.min(1, (e.clientY - touchO[1]) / 70)); } });
 addEventListener('pointerup', e => { if (touchO && mode === 'bull' && !S.over && performance.now() - touchT < 220 && Math.hypot(e.clientX - touchO[0], e.clientY - touchO[1]) < 14) doBuck(); touchO = null; tgt.x = tgt.z = 0; });
 function restart() { buildWorld(); }
@@ -227,7 +272,9 @@ function setUi(u) {
   $('puck').style.display = mode === 'ride' && u === 'play' ? 'block' : 'none';
   $('stamWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
   $('gripWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
+  $('barLbl').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
   $('gearBtn').style.display = inGame ? 'flex' : 'none';
+  $('buckBtn').style.display = mode === 'bull' && u === 'play' ? 'flex' : 'none';
 }
 function syncSegs() {
   document.querySelectorAll('.segRow').forEach(row => {
@@ -244,11 +291,12 @@ document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click
   syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui);
 }));
 function startRide() {
-  initAudio(); buildWorld(); setUi('count'); $('sheet').classList.remove('show'); paused = false; banner('', '');
+  initAudio(); buildWorld(); setUi('count'); $('sheet').classList.remove('show'); paused = false;
+  banner('', mode === 'bull' ? 'SPIN HER WILD \u00B7 HIT BUCK WHEN SHE DIPS \u2B07' : 'LEAN THE WAY THE ARROW SAYS \u00B7 LAST 8s');
   const seq = ['3', '2', '1', 'RIDE!']; let k = 0;
   const tick = () => {
     if (ui !== 'count') return;
-    if (k >= seq.length) { $('count').textContent = ''; setUi('play'); return; }
+    if (k >= seq.length) { $('count').textContent = ''; banner('', ''); setUi('play'); return; }
     const c = $('count'); c.textContent = seq[k]; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
     if (k < 3) sThud(false); else { sCheer(.7); sWhoosh(); }
     k++; setTimeout(tick, k === 4 ? 450 : 620);
@@ -261,6 +309,7 @@ $('ovMenu').addEventListener('click', () => { buildWorld(); setUi('menu'); });
 $('ovSwap').addEventListener('click', () => { stageName = stageName === 'club' ? 'rodeo' : 'club'; startRide(); });
 $('gearBtn').addEventListener('click', () => { initAudio(); const open = !$('sheet').classList.contains('show'); $('sheet').classList.toggle('show', open); paused = open && ui === 'play'; if (open) banner('PAUSED', ''); else if (!S.over) banner('', ''); syncSegs(); });
 $('sheetClose').addEventListener('click', () => { $('sheet').classList.remove('show'); paused = false; if (!S.over) banner('', ''); });
+$('buckBtn').addEventListener('pointerdown', e => { e.stopPropagation(); initAudio(); if (ui === 'play' && mode === 'bull' && !paused) doBuck(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui === 'play' && !S.over) { $('sheet').classList.add('show'); paused = true; banner('PAUSED', ''); syncSegs(); } });
 
 // ---------- sim ----------
@@ -269,8 +318,13 @@ function doBuck() {
   S.cool = .45; S.stam = Math.max(0, S.stam - .24); sWhoosh();
   S.pv += 7.5 + 2 * Math.random();
   const apex = Math.min(1, Math.max(0, -S.pitch) * 3.2);   // buck while she's pitched forward = big hit
-  const drain = .09 + .16 * apex;
+  const drain = (.09 + .16 * apex) * (1 + .6 * (S.spinM || 0));
+  const whipped = (S.spinM || 0) > .6; S.spinM *= .25;
   S.herGrip = S.herGrip - drain <= .05 ? 0 : S.herGrip - drain;
+  S.cueHot = false;
+  const c = $('cue'); c.textContent = whipped && apex > .3 ? 'WHIPPED \u2014 BIG HIT!' : apex > .4 ? 'GOOD HIT!' : 'WEAK BUCK';
+  c.className = 'show ' + (drain > .13 ? 'good' : 'bad');
+  setTimeout(() => { if (mode === 'bull' && !S.over && !S.cueHot) $('cue').className = ''; }, 430);
   if (S.herGrip <= 0) throwRider();
 }
 function step(dt) {
@@ -285,6 +339,11 @@ function step(dt) {
     pitch = S.pitch; roll = .12 * Math.sin(2.6 * T) + S.pitch * .22 * Math.sin(1.7 * T);
     S.rv = 0; S.roll = roll;
     S.yaw += dt * lean.z * (stageName === 'club' ? 2.6 : 0);
+    S.spinM = Math.max(0, Math.min(1, S.spinM + (Math.abs(lean.z) > .5 ? dt * .7 : -dt * .9)));
+    const hot = S.cool <= 0 && S.stam >= .25 && -S.pitch > .1;
+    if (hot !== S.cueHot) { S.cueHot = hot; const c = $('cue'); if (hot) { c.textContent = '\u2B07 NOW \u2014 BUCK!'; c.className = 'show good dD'; } else { c.className = ''; } }
+    const bb = $('buckBtn'); bb.classList.toggle('hot', hot); bb.classList.toggle('whip', S.spinM > .6);
+    const dim = (S.cool > 0 || S.stam < .25) ? '.45' : '1'; if (bb.style.opacity !== dim) bb.style.opacity = dim;
     // she recovers slowly while the bull rests
     S.herGrip = Math.min(1, S.herGrip + dt * .025);
     if (S.herGrip <= 0) throwRider();
@@ -328,11 +387,11 @@ function step(dt) {
     if (!S.move) { S.bf *= 1 - dt * .45; S.bx *= 1 - dt * .45; }
     // dramatic bull motion
     const swing = Math.sin(Math.PI * mp);
-    pitch = -coil * .22 * (S.move && S.move.mf ? S.move.mf : 1) + (mf ? -mf * .95 * swing : 0) + .06 * Math.sin(2.1 * T);
-    roll = (mx ? -mx * .4 * swing : 0) + coil * .12 * (S.move && S.move.mx ? S.move.mx : 0) + .05 * Math.sin(2.7 * T);
+    pitch = -coil * .3 * (S.move && S.move.mf ? S.move.mf : 1) + (mf ? -mf * 1.12 * swing : 0) + .07 * Math.sin(2.1 * T);
+    roll = (mx ? -mx * .52 * swing : 0) + coil * .16 * (S.move && S.move.mx ? S.move.mx : 0) + .06 * Math.sin(2.7 * T);
     S.spinV = mx ? mx * 4.4 * swing : S.spinV * (1 - dt * 6);
     S.yaw += S.spinV * dte;
-    S.hop = (mf ? .5 : mx ? .22 : 0) * swing;
+    S.hop = (mf ? .64 : mx ? .3 : 0) * swing; S.coil = coil;
     S.pv = (pitch - S.pitch) / dt; S.rv = (roll - S.roll) / dt; S.pitch = pitch; S.roll = roll;
     if (Math.hypot(S.bx, S.bf) > 1) fall();
   }
@@ -343,14 +402,16 @@ function step(dt) {
     S.px += Math.sin(S.heading) * sp * dt; S.pz += Math.cos(S.heading) * sp * dt;
     if (r > 17) { S.heading = Math.atan2(-S.px, -S.pz); } // turn back toward center
     bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading;
-    bull.body.rotation.x = pitch * (mode === 'ride' ? .95 : .5); bull.body.rotation.z = roll * (mode === 'ride' ? .75 : .3);
-    bull.body.position.y = Math.max(0, -pitch) * .22 + (S.hop || 0);
+    bull.body.rotation.x = pitch * (mode === 'ride' ? 1.1 : .55); bull.body.rotation.z = roll * (mode === 'ride' ? .9 : .35);
+    bull.body.position.y = Math.max(0, -pitch) * .22 + (S.hop || 0) - (mode === 'ride' ? (S.coil || 0) * .13 : 0);
+    const sq = Math.min(1, (S.hop || 0) * 1.5); bull.body.scale.set(1 + .05 * sq, 1 - .09 * sq + .06 * (S.coil || 0), 1 + .05 * sq);
     const tuck = (S.hop || 0) * 1.6; const trot = T * (6 + 4 * I);
     for (const [k, ph] of [['fL', 0], ['hR', 0], ['fR', Math.PI], ['hL', Math.PI]]) {
       const lg = bull.legs[k]; lg.up.rotation.x = .55 * Math.sin(trot + ph) * (lg.hind ? -1 : 1) - pitch * .3 - tuck * (lg.hind ? -.5 : .8);
       lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * (lg.hind ? -.8 : .8);
     }
-    bull.tail.rotation.x = .4 + .35 * Math.sin(3 * T); bull.head.rotation.x = -pitch * .5 + .15 * Math.sin(2 * T);
+    bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
+    bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) + roll * .4;
     const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.06, 120, .04); }
   }
   // rider counters the bull
@@ -358,15 +419,16 @@ function step(dt) {
   const rlz = mode === 'bull' ? Math.max(-1, Math.min(1, roll * 1.1)) * .45 : lean.z * .4 + (S.bx || 0) * .3;
   rider.root.rotation.x = -pitch * .5 + rlx;
   rider.root.rotation.z = -roll * .5 + rlz;
-  rider.armHat.rotation.z = .25 * Math.sin(5.5 * T) * I;
-  rider.torso.rotation.y = .12 * Math.sin(2.6 * T);
-  if (mode === 'ride' && S.ride >= 8 && !S.q8) { S.q8 = true; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
-  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
+  rider.armHat.rotation.z = .5 * Math.sin(5.5 * T) * (.4 + I);
+  rider.armHat.rotation.x = .35 * Math.cos(5.5 * T) * (.4 + I);
+  rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
+  if (mode === 'ride' && S.ride >= 8 && !S.q8) { S.q8 = true; S.hype = 1.2; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
+  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t;
   puffStep(dt); updHud();
 }
 function throwRider() {
-  S.over = true; sSting(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
+  S.over = true; S.hype = 1.3; sSting(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);
   banner('YEEHA!', 'THREW HER IN ' + S.ride.toFixed(1) + 's'); showOver(S.ride);
 }
@@ -382,7 +444,7 @@ function showOver(t) {
   setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1300);
 }
 function fall() {
-  S.over = true; S.fell = true; sCheer(.5); S.best = Math.max(S.best, S.ride); $('cue').className = '';
+  S.over = true; S.fell = true; S.hype = 1.3; sCheer(.5); S.best = Math.max(S.best, S.ride); $('cue').className = '';
   detachRider(0);
   banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED \u00B7 ' + S.ride.toFixed(1) + 's' : ''); showOver(S.ride);
 }
@@ -442,6 +504,11 @@ function frame() {
       cam.position.set(Math.sin(S.menuA) * r, 2.4, Math.cos(S.menuA) * r); cam.lookAt(0, 1.4, 0);
     }
     post.comp.render();
+  }
+  if (!MANUAL && !q.get('nocrowd') && stageObj && stageObj.crowds) {
+    if (ui !== 'menu' && ui !== 'count') S.hype = Math.max(0, (S.hype || 0) - dt * .35);
+    const hv = Math.min(1, S.hype || 0);
+    for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
   }
   requestAnimationFrame(frame);
 }

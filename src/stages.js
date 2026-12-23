@@ -90,7 +90,7 @@ export function buildClub(scene, L, rng, lite) {
     const cd = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), glow(C.neon[(x | 0) % 3 < 0 ? 0 : 1], 3)); cd.position.set(x, 1.12, z); g.add(cd); }
   // crowd ring (dark, rim-lit)
   const spots = []; for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2 + rng() * .1, r = 4.6 + rng() * 3.2; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > 2.2 && Math.abs(x) < 4.2) continue; spots.push({ x, y: 0, z, face: Math.atan2(-x, -z) + (rng() - .5) * .4 }); }
-  crowd(g, spots, 33, C.crowdPal);
+  const ch = crowd(g, spots, 33, C.crowdPal);
   // lights
   scene.add(new THREE.HemisphereLight(C.amb, 0x080510, .3));
   const key = new THREE.SpotLight(C.key, 170, 22, .5, .55, 1.6); key.position.set(1.5, 6.4, 4.2); key.target.position.set(0, 1.2, 0); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.bias = -.0004; scene.add(key, key.target);
@@ -102,7 +102,7 @@ export function buildClub(scene, L, rng, lite) {
     m.position.set(...pos).addScaledVector(dir.clone().normalize(), len / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize()); g.add(m); };
   beam([1.5, 6.4, 4.2], [0, .2, 0], C.key, .016); beam([-3.5, 5.4, -5.2], [0, .4, 0], C.rim, .02); beam([5.5, 4.4, -2.5], [0, .4, 0], C.neon[2], .016);
   scene.fog = new THREE.FogExp2(C.fog, C.fogD); scene.background = new THREE.Color(0x05040a);
-  return { g };
+  return { g, crowds: [ch] };
 }
 
 // ---------------- RODEO ----------------
@@ -143,7 +143,7 @@ export function buildRodeo(scene, L, rng, lite) {
   const tierM = std({ color: R.stand, roughness: .8 }), spots = [];
   for (let t = 0; t < 6; t++) for (let i = 0; i < 46; i++) { const a = (-.95 + i / 45 * 1.9) + Math.PI; const r = 31 + t * 2.1; const y = .4 + t * .62; const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, .22, 1.9), tierM); p.position.set(Math.sin(a) * r, y - .12, Math.cos(a) * r); p.rotation.y = a + Math.PI; p.receiveShadow = true; g.add(p);
     if (i % 1 === 0) spots.push({ x: Math.sin(a) * r, y: y, z: Math.cos(a) * r - 0, face: a + Math.PI, }); }
-  const sp2 = spots.filter(() => rng() < .8).map(s => ({ ...s, x: s.x * .995 })); crowd(g, sp2.map(s => ({ x: s.x, y: s.y - .01, z: s.z, face: Math.atan2(-s.x, -s.z) })), 91, R.crowdPal);
+  const sp2 = spots.filter(() => rng() < .8).map(s => ({ ...s, x: s.x * .995 })); const ch = crowd(g, sp2.map(s => ({ x: s.x, y: s.y - .01, z: s.z, face: Math.atan2(-s.x, -s.z) })), 91, R.crowdPal);
   const backT = tex(2048, 512, (x, w, h) => { x.translate(w, 0); x.scale(-1, 1); x.fillStyle = R.standBack; x.fillRect(0, 0, w, h); for (let i = 0; i < 64; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; x.fillRect(i * w / 64, 0, w / 128, h); }
     for (let i = 0; i < 2600; i++) { x.fillStyle = `hsla(${(Math.random() * 360) | 0},60%,${45 + Math.random() * 30}%,${.25 + Math.random() * .4})`; const px = Math.random() * w, py = h * .55 + Math.random() * h * .4; x.beginPath(); x.arc(px, py, 2.5 + Math.random() * 2.5, 0, 7); x.fill(); }
     x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, h * .1, w, h * .3); x.font = 'bold 150px "DejaVu Sans"'; x.textAlign = 'center'; x.fillStyle = R.backSign; x.shadowColor = R.backSign; x.shadowBlur = 30; for (const [tx, px] of [['YEEHA', .3], ['LAYA', .62], ['RODEO', .86]]) x.fillText(tx, w * px, h * .34); });
@@ -170,5 +170,5 @@ export function buildRodeo(scene, L, rng, lite) {
   // dust
   const dust = tex(128, 128, (x) => { const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,225,190,.5)'); gr.addColorStop(1, 'rgba(255,225,190,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); });
   for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dust, color: R.dustCol, transparent: true, opacity: .04 + rng() * .07, depthWrite: false })); s.position.set((rng() - .5) * 9, .4 + rng() * 1.1, (rng() - .5) * 7 - 1.2); const sc = 1.4 + rng() * 2.4; s.scale.set(sc, sc * .6, 1); g.add(s); }
-  return { g, sunDir, envScene };
+  return { g, sunDir, envScene, crowds: [ch] };
 }

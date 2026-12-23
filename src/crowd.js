@@ -17,5 +17,22 @@ export function crowd(scene, spots, seed, pal, lit = true) {
     const up = r() < .45; place(armA, -.24, up ? 1.55 : 1.15, 0, 0, up ? -.5 : .08, sk); place(armB, .24, r() < .3 ? 1.6 : 1.15, 0, 0, -.1, sk);
     const hasHat = r() < .55; place(hat, 0, hasHat ? 1.74 : -9, 0, 0, 0, new THREE.Color(['#d8c8a0', '#1a1410', '#6a4a30', '#3a3a40'][(r() * 4) | 0]));
   });
-  return [torso, head, legs, hat, armA, armB];
+  const parts = [torso, head, hat, armA, armB];
+  const ph = new Float32Array(n), amp = new Float32Array(n);
+  const r2 = mulberry(seed + 7);
+  for (let i = 0; i < n; i++) { ph[i] = r2(); amp[i] = r2() < .22 ? 1.9 + r2() : .6 + r2() * .7; }
+  const base = parts.map(m => { const b = new Float32Array(n); for (let i = 0; i < n; i++) b[i] = m.instanceMatrix.array[i * 16 + 13]; return b; });
+  return { parts, base, n, ph, amp };
+}
+export function crowdStep(h, beat, hype) {
+  if (!h || !h.parts) return;
+  const A = .05 + .17 * hype;
+  for (let p = 0; p < h.parts.length; p++) {
+    const m = h.parts[p], arr = m.instanceMatrix.array, b = h.base[p];
+    for (let i = 0; i < h.n; i++) {
+      const f = (beat + h.ph[i] * .3) % 1;
+      arr[i * 16 + 13] = b[i] + A * h.amp[i] * Math.abs(Math.sin(Math.PI * f));
+    }
+    m.instanceMatrix.needsUpdate = true;
+  }
 }
