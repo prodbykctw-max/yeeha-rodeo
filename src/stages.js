@@ -5,6 +5,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { crowd, mulberry } from './crowd.js';
 import { dress } from './detail.js';
 import { SMILE, SMILE_ASPECT } from './smile.js';
+import { LOGO, LOGO_ASPECT, CAR } from './brand.js';
+const logoIm = new Image(); logoIm.src = LOGO; const logoReady = logoIm.decode().catch(() => {});
+function onLogo(t, draw) { logoReady.then(() => { if (!logoIm.naturalWidth) return; draw(t.image.getContext('2d'), t.image.width, t.image.height); t.needsUpdate = true; }); return t; }
+function brandTex(uri) { const t = new THREE.TextureLoader().load(uri); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const std = (o) => new THREE.MeshStandardMaterial(o);
 function tex(w, h, fn, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return t; }
 const box = (p, s, pos, m, cast = false) => { const o = new THREE.Mesh(new THREE.BoxGeometry(...s), m); o.position.set(...pos); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; };
@@ -73,7 +77,7 @@ export function buildClub(scene, L, rng, lite) {
   for (const y of [1.725, 2.375, 3.025]) for (let k = 0; k < 30; k++) { d.position.set(-8.7 + k * .29 + rng() * .05, y + .16, -10.6); d.updateMatrix(); bm.setMatrixAt(bi, d.matrix); bm.setColorAt(bi, new THREE.Color(C.bottles[(rng() * C.bottles.length) | 0])); bi++; }
   g.add(bm);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.9), new THREE.MeshBasicMaterial({ map: neonText('YEEHAW', C.signCol), transparent: true, toneMapped: false, depthWrite: false })); sign.position.set(3.4, 4.9, -10.75); g.add(sign);
-  const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.23), new THREE.MeshBasicMaterial({ map: neonText('LAYA', C.signCol2, 1024, 300, 230), transparent: true, toneMapped: false, depthWrite: false })); sign2.position.set(-3.0, 5.0, -10.75); g.add(sign2);
+  const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.3 / LOGO_ASPECT), new THREE.MeshBasicMaterial({ map: brandTex(LOGO), transparent: true, toneMapped: false, depthWrite: false, color: new THREE.Color(1.9, 1.9, 1.9) })); sign2.position.set(-3.0, 4.95, -10.75); g.add(sign2);
   const lipsN = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.58), new THREE.MeshBasicMaterial({ map: lipsTex(), transparent: true, toneMapped: false, depthWrite: false })); lipsN.position.set(-8.3, 4.9, -10.75); g.add(lipsN);
   // graffiti subway car along the right wall
   const carBody = tex(1024, 320, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8e949c'); gr.addColorStop(.55, '#6e747c'); gr.addColorStop(1, '#4a4e56'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
@@ -99,6 +103,9 @@ export function buildClub(scene, L, rng, lite) {
   scene.add(new THREE.HemisphereLight(C.amb, 0x080510, .3));
   const key = new THREE.SpotLight(C.key, 170, 22, .5, .55, 1.6); key.position.set(1.5, 6.4, 4.2); key.target.position.set(0, 1.2, 0); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.bias = -.0004; scene.add(key, key.target);
   const rimL = new THREE.SpotLight(C.rim, 120, 24, .6, .6, 1.5); rimL.position.set(-3.5, 5.4, -5.2); rimL.target.position.set(0, 1.4, 0); scene.add(rimL, rimL.target);
+  const carP = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6 / 2.98), new THREE.MeshBasicMaterial({ map: brandTex(CAR), transparent: true, toneMapped: false, depthWrite: false }));
+  carP.position.set(14.55, .85, 3.2); carP.rotation.y = -Math.PI / 2; g.add(carP);
+  const cw = new THREE.PointLight(0x40c8ff, 7, 7, 2); cw.position.set(13.8, .5, 3.2); g.add(cw);
   const acc = new THREE.SpotLight(C.neon[2], 70, 24, .6, .7, 1.5); acc.position.set(5.5, 4.4, -2.5); acc.target.position.set(0, 1.2, 0); scene.add(acc, acc.target);
   const pl = lite ? [[C.neon[2], 0, 3.2, -8.5, 14]] : [[C.neon[0], -6, 2.2, 4, 9], [C.neon[1], 7, 2.6, -4, 9], [C.neon[2], 0, 3.2, -8.5, 14]]; for (const [c, x, y, z, i] of pl) { const p = new THREE.PointLight(c, i, 14, 1.8); p.position.set(x, y, z); scene.add(p); }
   // light beams (visible haze cones)
@@ -142,7 +149,7 @@ export function buildRodeo(scene, L, rng, lite) {
   const fenceR = 25, steel = new THREE.MeshStandardMaterial({ color: R.steel, roughness: .45, metalness: .85 });
   for (const y of [.5, .95, 1.4]) { const t = new THREE.Mesh(new THREE.TorusGeometry(fenceR, .045, 10, 160), steel); t.rotation.x = Math.PI / 2; t.position.y = y; t.castShadow = true; g.add(t); }
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .07, 1.6, 10), steel, 72); posts.castShadow = true; for (let i = 0; i < 72; i++) { const a = i / 72 * 6.283; d.position.set(Math.sin(a) * fenceR, .8, Math.cos(a) * fenceR); d.scale.setScalar(1); d.rotation.set(0, 0, 0); d.updateMatrix(); posts.setMatrixAt(i, d.matrix); } g.add(posts);
-  for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283 + .1; const b = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .9), new THREE.MeshStandardMaterial({ map: tex(512, 128, (x, w, h) => { x.fillStyle = R.banners[i % R.banners.length]; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = 'bold 76px "DejaVu Sans"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(['YEEHAW', 'LAYA', 'RODEO'][i % 3], w / 2, h / 2 + 4); }), roughness: .95 })); b.position.set(Math.sin(a) * (fenceR + .06), .93, Math.cos(a) * (fenceR + .06)); b.rotation.y = a + Math.PI; g.add(b); }
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283 + .1; const b = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .9), new THREE.MeshStandardMaterial({ map: (() => { const bt = tex(512, 128, (x, w, h) => { x.fillStyle = R.banners[i % R.banners.length]; x.fillRect(0, 0, w, h); if (i % 3 !== 1) { x.fillStyle = '#fff'; x.font = 'bold 76px "DejaVu Sans"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(['YEEHAW', '', 'RODEO'][i % 3], w / 2, h / 2 + 4); } }); if (i % 3 === 1) onLogo(bt, (x2, w2, h2) => { const lh2 = 120, lw2 = lh2 * LOGO_ASPECT; x2.drawImage(logoIm, w2 / 2 - lw2 / 2, 4, lw2, lh2); }); return bt; })(), roughness: .95 })); b.position.set(Math.sin(a) * (fenceR + .06), .93, Math.cos(a) * (fenceR + .06)); b.rotation.y = a + Math.PI; g.add(b); }
   // grandstand arc behind the action (z negative side)
   const tierM = std({ color: R.stand, roughness: .8 }), spots = [];
   for (let t = 0; t < 6; t++) for (let i = 0; i < 46; i++) { const a = (-.95 + i / 45 * 1.9) + Math.PI; const r = 31 + t * 2.1; const y = .4 + t * .62; const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, .22, 1.9), tierM); p.position.set(Math.sin(a) * r, y - .12, Math.cos(a) * r); p.rotation.y = a + Math.PI; p.receiveShadow = true; g.add(p);
@@ -150,7 +157,8 @@ export function buildRodeo(scene, L, rng, lite) {
   const sp2 = spots.filter(() => rng() < .8).map(s => ({ ...s, x: s.x * .995 })); const ch = crowd(g, sp2.map(s => ({ x: s.x, y: s.y - .01, z: s.z, face: Math.atan2(-s.x, -s.z) })), 91, R.crowdPal, false);
   const backT = tex(2048, 512, (x, w, h) => { x.translate(w, 0); x.scale(-1, 1); x.fillStyle = R.standBack; x.fillRect(0, 0, w, h); for (let i = 0; i < 64; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; x.fillRect(i * w / 64, 0, w / 128, h); }
     for (let i = 0; i < 2600; i++) { x.fillStyle = `hsla(${(Math.random() * 360) | 0},60%,${45 + Math.random() * 30}%,${.25 + Math.random() * .4})`; const px = Math.random() * w, py = h * .55 + Math.random() * h * .4; x.beginPath(); x.arc(px, py, 2.5 + Math.random() * 2.5, 0, 7); x.fill(); }
-    x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, h * .1, w, h * .3); x.font = 'bold 150px "DejaVu Sans"'; x.textAlign = 'center'; x.fillStyle = R.backSign; x.shadowColor = R.backSign; x.shadowBlur = 30; for (const [tx, px] of [['YEEHA', .3], ['LAYA', .62], ['RODEO', .86]]) x.fillText(tx, w * px, h * .34); });
+    x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, h * .1, w, h * .3); x.font = 'bold 150px "DejaVu Sans"'; x.textAlign = 'center'; x.fillStyle = R.backSign; x.shadowColor = R.backSign; x.shadowBlur = 30; for (const [tx, px] of [['YEEHA', .3], ['RODEO', .86]]) x.fillText(tx, w * px, h * .34); });
+  onLogo(backT, (x2, w2, h2) => { x2.save(); x2.setTransform(-1, 0, 0, 1, w2, 0); const lw = h2 * .32 * LOGO_ASPECT; x2.drawImage(logoIm, w2 * .62 - lw / 2, h2 * .1, lw, h2 * .32); x2.restore(); });
   const back = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 10, 48, 1, true, Math.PI - 1.05, 2.1), new THREE.MeshStandardMaterial({ map: backT, roughness: .95, side: THREE.BackSide })); back.position.y = 4.9; g.add(back);
   // sunflowers with lips faces, outside the fence (video motif)
   const sunfT = tex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); x.translate(w / 2, h / 2);

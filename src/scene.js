@@ -25,4 +25,4 @@ const Lp = Object.assign({}, L); if (stage === 'rodeo' && look === 'bayonetta') 
 const post = makePost(renderer, scene, cam, Lp, W, H);
 post.bokeh.uniforms.focus.value = new THREE.Vector3(...cp.slice(0, 3)).distanceTo(new THREE.Vector3(0, 1.5, 0));
 if (stage === 'rodeo') post.bokeh.enabled = false;
-post.comp.render(); window.__ok = true; window.__scene = scene; window.__cam = cam; window.__stats = renderer.info.render;
+post.comp.render(); let rrn = 0; const rr = setInterval(() => { post.comp.render(); if (++rrn > 5) clearInterval(rr); }, 1500); window.__ok = true; window.__scene = scene; window.__cam = cam; window.__stats = renderer.info.render;

@@ -6,10 +6,12 @@ import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
+import { LOGO } from './brand.js';
 
 const q = new URLSearchParams(location.search);
 let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride';
 let ui = 'menu';
+const CAMQ = q.get('camq') ? JSON.parse(q.get('camq')) : null;
 const MANUAL = q.get('manual') === '1';
 const LITE = q.get('lite') ? q.get('lite') === '1' : (matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
 let W = innerWidth, H = innerHeight;
@@ -99,6 +101,7 @@ const css = document.createElement('style'); css.textContent = `
   @media (max-height:520px){
     #logo{font-size:44px}
     #tag{font-size:9px;margin:4px 14px 8px}
+    #brandMark{height:40px !important}
     .seg{padding:7px 12px;font-size:11.5px}
     .segRow{margin:3px 0}
     #playBtn{margin:10px 0 calc(12px + env(safe-area-inset-bottom));padding:12px 44px;font-size:18px}
@@ -120,6 +123,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="count" class="disp"></div>
   <div id="menu" class="ov show">
     <div style="flex:1"></div>
+    <img id="brandMark" style="height:min(11vh,88px);filter:drop-shadow(0 0 18px rgba(255,30,50,.75))">
     <div id="logo" class="disp">YEEHA<br>RIDE</div>
     <div id="tag">HOLD ON \u00B7 OR BUCK \u00B7 8 SECONDS TO GLORY</div>
     <div class="segRow" data-k="mode"><div class="seg disp on" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
@@ -144,6 +148,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   </div>`;
 document.body.appendChild(hud);
 const $ = id => document.getElementById(id);
+$('brandMark').src = LOGO;
 
 // ---------- world ----------
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
@@ -534,7 +539,7 @@ function frame() {
     acc += dt; let n = 0;
     while (acc >= STEP && n < 8) { S.over ? fallStep(STEP) : step(STEP); acc -= STEP; n++; }
     if (n === 8) acc = 0;
-    camStep(); post.comp.render();
+    camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render();
   } else if (!MANUAL) {
     acc = 0;
     if (ui === 'menu' || ui === 'count') {
