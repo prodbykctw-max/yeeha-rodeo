@@ -11,18 +11,19 @@ const cache = {};
 function noise(seed) { const T = new Float32Array(4096); let s = seed * 7919 + 13; for (let i = 0; i < 4096; i++) { s = (s * 16807) % 2147483647; T[i] = s / 2147483647; }
   return (x, y, px, py) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), w = (a, n) => ((a % n) + n) % n, h = (a, b) => T[(w(a, px) * 57 + w(b, py) * 131) & 4095];
     return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }; }
-function cells(n, seed) { let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, P = Array.from({ length: n * n }, () => [R(), R()]);
-  return (u, v) => { u *= n; v *= n; const cx = Math.floor(u), cy = Math.floor(v); let a = 9, b = 9; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = P[((cy + j + n) % n) * n + (cx + i + n) % n], d = Math.hypot(cx + i + q[0] - u, cy + j + q[1] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }; }
 const KIND = {
   // short hair lying along v
   fur: [256, 2.2, () => { const a = noise(1), b = noise(2), c = noise(3); return (u, v) => { const k = u + .012 * Math.sin(v * 12.566) + .02 * (c(u * 6, v * 6, 6, 6) - .5); return .55 * a(k * 90, v * 9, 90, 9) + .3 * b(k * 44, v * 5, 44, 5) + .15 * c(u * 5, v * 5, 5, 5); }; }],
   strand: [256, 3, () => { const a = noise(4), b = noise(5); return (u, v) => { const k = u + .02 * Math.sin(v * 6.283); return .5 * a(k * 70, v * 3, 70, 3) + .5 * b(k * 24, v * 2, 24, 2); }; }],
-  // pebbled grain, a few long creases
-  leather: [512, 2.6, () => { const c = cells(26, 11), d = cells(5, 5), a = noise(6); return (u, v) => { const w = .012 * (a(u * 8, v * 8, 8, 8) - .5); return .62 * Math.min(1, c(u + w, v - w) / .34) + .2 * Math.min(1, d(u + w * 4, v) / .05) + .18 * a(u * 60, v * 60, 60, 60); }; }],
+  // Real leather grain is 1-2 mm: far too fine to see at play distance, so it is never drawn as bumps. What reads is how it folds and wears.
+  // jacket: soft creases running across the body and sleeves
+  garment: [256, 7, () => { const a = noise(6), b = noise(17), c = noise(18); return (u, v) => { const w = v + .09 * (b(u * 3, v * 3, 3, 3) - .5), k = 1 - Math.abs(2 * a(u * 3, w * 9, 3, 9) - 1); return .7 * k * k * (3 - 2 * k) * (.35 + .65 * c(u * 2, v * 2, 2, 2)) + .3 * b(u * 4, v * 5, 4, 5); }; }],
+  // boots and the bull: smooth, with broad worn and polished patches
+  worn: [256, 5, () => { const a = noise(6), b = noise(19); return (u, v) => .6 * a(u * 4, v * 4, 4, 4) + .4 * b(u * 9, v * 9, 9, 9); }],
   denim: [256, 2, () => { const a = noise(7), b = noise(8); return (u, v) => { const t = ((u + v) * 32) % 1, w = (v * 64) % 1; return .55 * Math.sin(t * Math.PI) * (.6 + .4 * Math.sin(w * Math.PI)) + .2 * a(u * 64, v * 64, 64, 64) + .25 * b(u * 7, v * 7, 7, 7); }; }],
   felt: [256, 1.6, () => { const a = noise(9), b = noise(10); return (u, v) => .6 * a(u * 80, v * 80, 80, 80) + .4 * b(u * 22, v * 22, 22, 22); }],
   // loose arena dirt: soft lumps, small clods and grit
-  dirt: [512, 5, () => { const a = noise(12), b = noise(14), c = noise(15), d = noise(16); return (u, v) => { const l = a(u * 5, v * 5, 5, 5), m = b(u * 17, v * 17, 17, 17), k = c(u * 46, v * 46, 46, 46), g = d(u * 128, v * 128, 128, 128); return .36 * l + .3 * m + .24 * Math.pow(k, 1.6) + .1 * g; }; }],
+  dirt: [512, 5, () => { const a = noise(12), b = noise(14), c = noise(15), d = noise(16); return (u, v) => { const l = a(u * 5, v * 5, 5, 5), m = b(u * 17, v * 17, 17, 17), k = c(u * 46, v * 46, 46, 46), g = d(u * 128, v * 128, 128, 128); return .45 * l + .36 * m + .16 * Math.pow(k, 1.6) + .03 * g; }; }],
 };
 export function grain(kind) {
   if (cache[kind]) return cache[kind]; const [n, amp, mk] = KIND[kind], f = mk(), H = new Float32Array(n * n), D = new Uint8Array(n * n * 4);
@@ -65,9 +66,9 @@ outgoingLight += uRimC * r * ${n(o.rim)}${ao ? ' * vAO' : ''} * (.35 + diffuseCo
 }
 // ---- hero surfaces by tag. The face and body skin get shading and edge light only, never grain. ----
 const G = {
-  hide: { kind: 'fur', tile: 2.6, bump: .9, rough: .4, tint: .6, set: { sheen: .16, clearcoat: .04, roughness: .62 } }, ear: { kind: 'fur', tile: 4, bump: .7, rough: .2, tint: .4 },
+  hide: { kind: 'fur', tile: 2.6, bump: .5, rough: .3, tint: .5, set: { sheen: .16, clearcoat: .04, roughness: .62 } }, ear: { kind: 'fur', tile: 4, bump: .7, rough: .2, tint: .4 },
   hair: { kind: 'strand', tile: 2.6, bump: 1.6, rough: .4, tint: .9 }, mane: { kind: 'strand', tile: 2.2, bump: 1.6, rough: .4, tint: .9 },
-  jacket: { kind: 'leather', tile: 2.4, bump: 1.3, rough: .7, tint: .5 }, boot: { kind: 'leather', tile: 2.4, bump: .8, rough: .6, tint: .4 }, belt: { kind: 'leather', tile: 7, bump: .6, rough: .4, tint: .3 },
+  jacket: { kind: 'garment', tile: 2.2, bump: 1.5, rough: .3, tint: .3 }, boot: { kind: 'garment', tile: 1.8, bump: .8, rough: .25, tint: .2 }, belt: { kind: 'worn', tile: 3, bump: .2, rough: .3, tint: .3 },
   denim: { kind: 'denim', tile: 5, bump: .9, rough: .15, tint: .7 }, bandana: { kind: 'denim', tile: 12, bump: .5, rough: .1, tint: .25 }, top: { kind: 'denim', tile: 16, bump: .3, rough: .1, tint: .15 },
   horn: { kind: 'strand', tile: 3, bump: .4, rough: .3, tint: .25 }, hoof: { kind: 'strand', tile: 4, bump: .5, rough: .4, tint: .3 }, felt: { kind: 'felt', tile: 6, bump: .5, rough: .2, tint: .4 },
 };
