@@ -3,6 +3,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { crowd, mulberry } from './crowd.js';
+import { dress } from './detail.js';
 const std = (o) => new THREE.MeshStandardMaterial(o);
 function tex(w, h, fn, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return t; }
 const box = (p, s, pos, m, cast = false) => { const o = new THREE.Mesh(new THREE.BoxGeometry(...s), m); o.position.set(...pos); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; };
@@ -24,7 +25,7 @@ function stitched(w, h, base, line) { return tex(w, h, (x) => { x.fillStyle = ba
 // ---------------- mechanical bull (true scale: body 1.45 m long, seat about 1.1 m above floor) ----------------
 export function buildMech(look) {
   const root = new THREE.Group(), steel = std({ color: 0x15151a, roughness: .35, metalness: .9 }), chrome = std({ color: 0xc8c8d0, roughness: .15, metalness: 1 });
-  const leather = new THREE.MeshPhysicalMaterial({ map: stitched(512, 512, look === 'frazetta' ? '#5a3320' : '#4a2a46', look === 'frazetta' ? '#d8b070' : '#e6c27a'), roughness: .5, clearcoat: .5, clearcoatRoughness: .4 });
+  const leather = dress(new THREE.MeshPhysicalMaterial({ map: stitched(512, 512, look === 'frazetta' ? '#5a3320' : '#4a2a46', look === 'frazetta' ? '#d8b070' : '#e6c27a'), roughness: .5, clearcoat: .5, clearcoatRoughness: .4 }), { kind: 'leather', tile: 1.5, bump: 1.3, rough: .7, tint: .5, along: 'y', rim: 1 });
   const pivot = new THREE.Group(); pivot.position.y = .58; root.add(pivot);                                  // the part that bucks
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, .5, 24), steel); ped.position.y = .25 + .05; ped.castShadow = true; root.add(ped);
   for (const [x, z] of [[.42, .42], [-.42, .42], [.42, -.42], [-.42, -.42]]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .42, 12), chrome); sp.position.set(x, .3, z); sp.rotation.set(z * .5, 0, -x * .5); sp.castShadow = true; root.add(sp);
@@ -132,7 +133,7 @@ export function buildRodeo(scene, L, rng, lite) {
   for (let i = 0; i < 420; i++) { const a = rng() * 6.283, r = 150 + rng() * 120; d.position.set(Math.sin(a) * r, 4.2, Math.cos(a) * r); d.scale.setScalar(.7 + rng() * 1.1); d.updateMatrix(); trees.setMatrixAt(i, d.matrix); trees.setColorAt(i, new THREE.Color(R.tree).multiplyScalar(.6 + rng() * .8)); } g.add(trees);
   // ground
   const dirt = tex(1024, 1024, (x, w, h) => { x.fillStyle = R.dirt; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { const v = rng(); x.fillStyle = v < .5 ? `rgba(40,24,14,${rng() * .22})` : `rgba(255,220,170,${rng() * .12})`; x.fillRect(rng() * w, rng() * h, 2 + rng() * 4, 2 + rng() * 3); } x.strokeStyle = 'rgba(30,18,10,.28)'; x.lineWidth = 6; for (let i = 0; i < 30; i++) { x.beginPath(); const sx = rng() * w, sy = rng() * h; x.moveTo(sx, sy); x.bezierCurveTo(sx + 100, sy + rng() * 120 - 60, sx + 200, sy + rng() * 120 - 60, sx + 340, sy + rng() * 160 - 80); x.stroke(); } }, true); dirt.repeat.set(9, 9);
-  const arena = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshStandardMaterial({ map: dirt, roughness: 1 })); arena.rotation.x = -Math.PI / 2; arena.receiveShadow = true; g.add(arena);
+  const arena = new THREE.Mesh(new THREE.CircleGeometry(30, 96), dress(new THREE.MeshStandardMaterial({ map: dirt, roughness: 1 }), { kind: 'dirt', tile: .4, bump: L.rodeo.sky.elev < 15 ? .32 : 1, rough: 0, tint: .5, flat: 1, lite: lite ? 1 : 0 })); arena.rotation.x = -Math.PI / 2; arena.receiveShadow = true; g.add(arena);
   const field = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), std({ color: R.grass, roughness: 1 })); field.rotation.x = -Math.PI / 2; field.position.y = -.05; g.add(field);
   // pipe fence (steel panels, 3 rails)
   const fenceR = 25, steel = new THREE.MeshStandardMaterial({ color: R.steel, roughness: .45, metalness: .85 });

@@ -4,6 +4,7 @@ import { buildClub, buildRodeo, buildMech } from './stages.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep } from './crowd.js';
 import { LOOKS } from './looks.js';
+import { setRim } from './detail.js';
 
 const q = new URLSearchParams(location.search);
 let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride';
@@ -153,6 +154,7 @@ function buildWorld() {
   const old = scene.environment; scene.environment = pm.fromScene((stageObj && stageObj.envScene) || scene, .02, .1, 200).texture; if (old) old.dispose();
   scene.environmentIntensity = stageName === 'club' ? .35 : (look === 'bayonetta' ? .45 : .5);
   renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
+  setRim(look, stageName, stageObj && stageObj.sunDir);
   mech = null; bull = null;
   if (stageName === 'club') { mech = buildMech(look); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
   else { bull = buildBull(look); scene.add(bull.root); mount = bull.seat; }

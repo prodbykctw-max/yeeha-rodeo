@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { MESH_META, MESH_B64 } from './meshes.js';
+import { AO_B64 } from './ao.js';
+import { dressHero } from './detail.js';
 const raw = Uint8Array.from(atob(MESH_B64), c => c.charCodeAt(0));
 const S2L = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
 const LUT = new Float32Array(256).map((_, i) => S2L(i));
 const META = Object.fromEntries(MESH_META.map(m => [m.name, m]));
+const AO = {}; { const b = Uint8Array.from(atob(AO_B64), c => c.charCodeAt(0)); let o = 0; for (const m of MESH_META) { const n = m.v[1] / 12; AO[m.name] = b.subarray(o, o += n); } }
 export function matFor(tag, look) {
   const P = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ vertexColors: true, color: 0xffffff }, o));
   const gloss = look === 'bayonetta' ? 1 : 0;   // Bayonetta = glossier, sleeker; Frazetta = matte, earthy
@@ -32,8 +35,9 @@ export function meshFor(name, look) {
   g.setAttribute('position', new THREE.BufferAttribute(f32(e.v), 3)); g.setAttribute('normal', new THREE.BufferAttribute(f32(e.n), 3));
   const c8 = raw.subarray(e.c[0], e.c[0] + e.c[1]), col = new Float32Array(c8.length); for (let i = 0; i < c8.length; i++) col[i] = LUT[c8[i]];
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('ao', new THREE.BufferAttribute(AO[name], 1, true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(raw.slice(e.f[0], e.f[0] + e.f[1]).buffer), 1));
-  const mats = [], idx = {}; e.groups.forEach(([tag, start, count]) => { if (!(tag in idx)) { idx[tag] = mats.length; mats.push(matFor(tag, look)); } g.addGroup(start, count, idx[tag]); });
+  const mats = [], idx = {}; e.groups.forEach(([tag, start, count]) => { if (!(tag in idx)) { idx[tag] = mats.length; mats.push(dressHero(matFor(tag, look), tag, name)); } g.addGroup(start, count, idx[tag]); });
   const m = new THREE.Mesh(g, mats); m.castShadow = true; m.receiveShadow = true;
   const grp = new THREE.Group(); grp.add(m); grp.position.set(...e.pivot); return grp;
 }
@@ -67,7 +71,7 @@ export function buildRider(look) {
   // cowboy hat in the raised hand
   const pr = [[0, .13], [.05, .135], [.078, .115], [.083, .07], [.085, .03], [.1, .012], [.17, .004], [.215, .018], [.216, .026], [.17, .014], [.1, .02], [0, .02]].map(p => new THREE.Vector2(p[0], p[1]));
   const hg = new THREE.LatheGeometry(pr, 40); const hp = hg.attributes.position; for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), z = hp.getZ(i), r = Math.hypot(x, z); if (r > .09) hp.setY(i, hp.getY(i) + 1.1 * (x * x) * (r - .09) * 1.6 - .5 * z * z * (r - .09)); }
-  hg.computeVertexNormals(); const hat = new THREE.Mesh(hg, new THREE.MeshPhysicalMaterial({ color: 0x0c0a0e, roughness: .85, sheen: .6, sheenColor: new THREE.Color('#444') })); hat.castShadow = true;
+  hg.computeVertexNormals(); const hat = new THREE.Mesh(hg, dressHero(new THREE.MeshPhysicalMaterial({ color: 0x0c0a0e, roughness: .85, sheen: .6, sheenColor: new THREE.Color('#444') }), 'felt')); hat.castShadow = true;
   const hatG = new THREE.Group(); hatG.add(hat); const band = new THREE.Mesh(new THREE.CylinderGeometry(.086, .088, .02, 30, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a1a22, roughness: .6, side: THREE.DoubleSide })); band.position.y = .045; hatG.add(band);
   hatG.position.set(.14, .435 + .05, .11); hatG.rotation.set(-.3, 0, -.55); aH.add(hatG);
   root.position.set(0, 0, 0);
