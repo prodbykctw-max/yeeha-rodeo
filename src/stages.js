@@ -3,6 +3,8 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { crowd, mulberry } from './crowd.js';
+import { dress } from './detail.js';
+import { SMILE, SMILE_ASPECT } from './smile.js';
 const std = (o) => new THREE.MeshStandardMaterial(o);
 function tex(w, h, fn, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return t; }
 const box = (p, s, pos, m, cast = false) => { const o = new THREE.Mesh(new THREE.BoxGeometry(...s), m); o.position.set(...pos); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; };
@@ -12,19 +14,21 @@ function neonText(txt, col, w = 1024, h = 300, size = 190) {
     for (const [b, a, lw] of [[60, .5, 14], [28, .8, 10], [10, 1, 6]]) { x.shadowColor = col; x.shadowBlur = b; x.strokeStyle = col; x.globalAlpha = a; x.lineWidth = lw; x.strokeText(txt, w / 2, h / 2); }
     x.shadowBlur = 6; x.shadowColor = '#fff'; x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeText(txt, w / 2, h / 2); });
 }
-function lipsTex(w = 512, h = 384, neon = true) {
-  return tex(w, h, (x) => { x.clearRect(0, 0, w, h); x.translate(w / 2, h / 2); x.scale(w / 260, h / 195);
-    const lips = () => { x.beginPath(); x.moveTo(-100, 0); x.bezierCurveTo(-60, -52, -20, -40, 0, -20); x.bezierCurveTo(20, -40, 60, -52, 100, 0); x.bezierCurveTo(60, 58, -60, 58, -100, 0); x.closePath(); };
-    if (neon) { for (const [b, a, lw] of [[46, .5, 9], [22, .85, 6], [9, 1, 3.5]]) { x.shadowColor = '#ff2040'; x.shadowBlur = b; x.strokeStyle = '#ff2040'; x.globalAlpha = a; x.lineWidth = lw; lips(); x.stroke(); x.beginPath(); x.moveTo(-96, 2); x.quadraticCurveTo(0, 26, 96, 2); x.stroke(); }
-      x.shadowBlur = 5; x.shadowColor = '#fff'; x.globalAlpha = 1; x.strokeStyle = '#ffd8e0'; x.lineWidth = 1.6; lips(); x.stroke(); }
-    else { const gr = x.createLinearGradient(0, -52, 0, 58); gr.addColorStop(0, '#e8303c'); gr.addColorStop(1, '#8a0a18'); x.fillStyle = gr; lips(); x.fill(); x.strokeStyle = '#4a040c'; x.lineWidth = 4; x.beginPath(); x.moveTo(-96, 2); x.quadraticCurveTo(0, 26, 96, 2); x.stroke(); } });
+// LAYA's real lips. The picture decodes a moment after load, so textures that use it redraw themselves then.
+const smile = new Image(); smile.src = SMILE; const smileReady = smile.decode().catch(() => {});
+function onSmile(t, draw) { smileReady.then(() => { if (!smile.naturalWidth) return; draw(t.image.getContext('2d'), t.image.width, t.image.height); t.needsUpdate = true; }); return t; }
+// lit club sign: her artwork as it is, with a red glow behind it
+function lipsTex(w = 768, h = 576) {
+  return onSmile(tex(w, h, x => x.clearRect(0, 0, w, h)), x => { const iw = w * .78, ih = iw / SMILE_ASPECT, a = (w - iw) / 2, b = (h - ih) / 2;
+    x.clearRect(0, 0, w, h); x.shadowColor = '#ff1030'; for (const [r, o] of [[70, .6], [34, .8], [12, 1]]) { x.shadowBlur = r; x.globalAlpha = o; x.drawImage(smile, a, b, iw, ih); }
+    x.shadowBlur = 0; x.globalAlpha = 1; x.drawImage(smile, a, b, iw, ih); });
 }
 function stitched(w, h, base, line) { return tex(w, h, (x) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < 6000; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * .12})`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } x.strokeStyle = line; x.setLineDash([10, 8]); x.lineWidth = 3; for (const y of [h * .12, h * .88]) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); } }, true); }
 
 // ---------------- mechanical bull (true scale: body 1.45 m long, seat about 1.1 m above floor) ----------------
 export function buildMech(look) {
   const root = new THREE.Group(), steel = std({ color: 0x15151a, roughness: .35, metalness: .9 }), chrome = std({ color: 0xc8c8d0, roughness: .15, metalness: 1 });
-  const leather = new THREE.MeshPhysicalMaterial({ map: stitched(512, 512, look === 'frazetta' ? '#5a3320' : '#4a2a46', look === 'frazetta' ? '#d8b070' : '#e6c27a'), roughness: .5, clearcoat: .5, clearcoatRoughness: .4 });
+  const leather = dress(new THREE.MeshPhysicalMaterial({ map: stitched(512, 512, look === 'frazetta' ? '#5a3320' : '#4a2a46', look === 'frazetta' ? '#d8b070' : '#e6c27a'), roughness: .5, clearcoat: .5, clearcoatRoughness: .4 }), { kind: 'worn', tile: 1.1, bump: .3, rough: .45, tint: .45, along: 'y', rim: 1 });
   const pivot = new THREE.Group(); pivot.position.y = .58; root.add(pivot);                                  // the part that bucks
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, .5, 24), steel); ped.position.y = .25 + .05; ped.castShadow = true; root.add(ped);
   for (const [x, z] of [[.42, .42], [-.42, .42], [.42, -.42], [-.42, -.42]]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .42, 12), chrome); sp.position.set(x, .3, z); sp.rotation.set(z * .5, 0, -x * .5); sp.castShadow = true; root.add(sp);
@@ -90,7 +94,7 @@ export function buildClub(scene, L, rng, lite) {
     const cd = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), glow(C.neon[(x | 0) % 3 < 0 ? 0 : 1], 3)); cd.position.set(x, 1.12, z); g.add(cd); }
   // crowd ring (dark, rim-lit)
   const spots = []; for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2 + rng() * .1, r = 4.6 + rng() * 3.2; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > 2.2 && Math.abs(x) < 4.2) continue; spots.push({ x, y: 0, z, face: Math.atan2(-x, -z) + (rng() - .5) * .4 }); }
-  const ch = crowd(g, spots, 33, C.crowdPal);
+  const ch = crowd(g, spots, 33, C.crowdPal, true);
   // lights
   scene.add(new THREE.HemisphereLight(C.amb, 0x080510, .3));
   const key = new THREE.SpotLight(C.key, 170, 22, .5, .55, 1.6); key.position.set(1.5, 6.4, 4.2); key.target.position.set(0, 1.2, 0); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.bias = -.0004; scene.add(key, key.target);
@@ -132,7 +136,7 @@ export function buildRodeo(scene, L, rng, lite) {
   for (let i = 0; i < 420; i++) { const a = rng() * 6.283, r = 150 + rng() * 120; d.position.set(Math.sin(a) * r, 4.2, Math.cos(a) * r); d.scale.setScalar(.7 + rng() * 1.1); d.updateMatrix(); trees.setMatrixAt(i, d.matrix); trees.setColorAt(i, new THREE.Color(R.tree).multiplyScalar(.6 + rng() * .8)); } g.add(trees);
   // ground
   const dirt = tex(1024, 1024, (x, w, h) => { x.fillStyle = R.dirt; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { const v = rng(); x.fillStyle = v < .5 ? `rgba(40,24,14,${rng() * .22})` : `rgba(255,220,170,${rng() * .12})`; x.fillRect(rng() * w, rng() * h, 2 + rng() * 4, 2 + rng() * 3); } x.strokeStyle = 'rgba(30,18,10,.28)'; x.lineWidth = 6; for (let i = 0; i < 30; i++) { x.beginPath(); const sx = rng() * w, sy = rng() * h; x.moveTo(sx, sy); x.bezierCurveTo(sx + 100, sy + rng() * 120 - 60, sx + 200, sy + rng() * 120 - 60, sx + 340, sy + rng() * 160 - 80); x.stroke(); } }, true); dirt.repeat.set(9, 9);
-  const arena = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshStandardMaterial({ map: dirt, roughness: 1 })); arena.rotation.x = -Math.PI / 2; arena.receiveShadow = true; g.add(arena);
+  const arena = new THREE.Mesh(new THREE.CircleGeometry(30, 96), dress(new THREE.MeshStandardMaterial({ map: dirt, roughness: 1 }), { kind: 'dirt', tile: .4, bump: L.rodeo.sky.elev < 15 ? .22 : .8, rough: 0, tint: .4, flat: 1, lite: lite ? 1 : 0 })); arena.rotation.x = -Math.PI / 2; arena.receiveShadow = true; g.add(arena);
   const field = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), std({ color: R.grass, roughness: 1 })); field.rotation.x = -Math.PI / 2; field.position.y = -.05; g.add(field);
   // pipe fence (steel panels, 3 rails)
   const fenceR = 25, steel = new THREE.MeshStandardMaterial({ color: R.steel, roughness: .45, metalness: .85 });
@@ -143,7 +147,7 @@ export function buildRodeo(scene, L, rng, lite) {
   const tierM = std({ color: R.stand, roughness: .8 }), spots = [];
   for (let t = 0; t < 6; t++) for (let i = 0; i < 46; i++) { const a = (-.95 + i / 45 * 1.9) + Math.PI; const r = 31 + t * 2.1; const y = .4 + t * .62; const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, .22, 1.9), tierM); p.position.set(Math.sin(a) * r, y - .12, Math.cos(a) * r); p.rotation.y = a + Math.PI; p.receiveShadow = true; g.add(p);
     if (i % 1 === 0) spots.push({ x: Math.sin(a) * r, y: y, z: Math.cos(a) * r - 0, face: a + Math.PI, }); }
-  const sp2 = spots.filter(() => rng() < .8).map(s => ({ ...s, x: s.x * .995 })); const ch = crowd(g, sp2.map(s => ({ x: s.x, y: s.y - .01, z: s.z, face: Math.atan2(-s.x, -s.z) })), 91, R.crowdPal);
+  const sp2 = spots.filter(() => rng() < .8).map(s => ({ ...s, x: s.x * .995 })); const ch = crowd(g, sp2.map(s => ({ x: s.x, y: s.y - .01, z: s.z, face: Math.atan2(-s.x, -s.z) })), 91, R.crowdPal, false);
   const backT = tex(2048, 512, (x, w, h) => { x.translate(w, 0); x.scale(-1, 1); x.fillStyle = R.standBack; x.fillRect(0, 0, w, h); for (let i = 0; i < 64; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; x.fillRect(i * w / 64, 0, w / 128, h); }
     for (let i = 0; i < 2600; i++) { x.fillStyle = `hsla(${(Math.random() * 360) | 0},60%,${45 + Math.random() * 30}%,${.25 + Math.random() * .4})`; const px = Math.random() * w, py = h * .55 + Math.random() * h * .4; x.beginPath(); x.arc(px, py, 2.5 + Math.random() * 2.5, 0, 7); x.fill(); }
     x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, h * .1, w, h * .3); x.font = 'bold 150px "DejaVu Sans"'; x.textAlign = 'center'; x.fillStyle = R.backSign; x.shadowColor = R.backSign; x.shadowBlur = 30; for (const [tx, px] of [['YEEHA', .3], ['LAYA', .62], ['RODEO', .86]]) x.fillText(tx, w * px, h * .34); });
@@ -152,8 +156,8 @@ export function buildRodeo(scene, L, rng, lite) {
   const sunfT = tex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); x.translate(w / 2, h / 2);
     for (let p = 0; p < 14; p++) { x.save(); x.rotate(p / 14 * Math.PI * 2); x.fillStyle = p % 2 ? '#f0b818' : '#ffd040'; x.beginPath(); x.ellipse(0, -72, 17, 44, 0, 0, 7); x.fill(); x.restore(); }
     x.fillStyle = '#4a2e14'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill();
-    x.scale(.42, .42); const lips = () => { x.beginPath(); x.moveTo(-100, 0); x.bezierCurveTo(-60, -52, -20, -40, 0, -20); x.bezierCurveTo(20, -40, 60, -52, 100, 0); x.bezierCurveTo(60, 58, -60, 58, -100, 0); x.closePath(); };
-    const gr = x.createLinearGradient(0, -52, 0, 58); gr.addColorStop(0, '#e8303c'); gr.addColorStop(1, '#8a0a18'); x.fillStyle = gr; lips(); x.fill(); x.strokeStyle = '#4a040c'; x.lineWidth = 6; x.beginPath(); x.moveTo(-96, 2); x.quadraticCurveTo(0, 26, 96, 2); x.stroke(); });
+  });
+  onSmile(sunfT, (x, w, h) => { const iw = w * .36, ih = iw / SMILE_ASPECT; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(smile, w / 2 - iw / 2, h / 2 - ih / 2, iw, ih); });
   const stemM = std({ color: 0x3a6a28, roughness: .9 });
   for (let i = 0; i < 110; i++) { const a2 = rng() * 6.283; if (Math.abs(((a2 - Math.PI + 9.42) % 6.283) - 3.14) < .95) continue; const r2 = 26.5 + rng() * 9; const hgt = 1.2 + rng() * 1.1;
     const st = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, hgt, 6), stemM); st.position.set(Math.sin(a2) * r2, hgt / 2, Math.cos(a2) * r2); g.add(st);
