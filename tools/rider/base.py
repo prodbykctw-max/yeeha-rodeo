@@ -20,11 +20,11 @@ def load():
     t(M+'african-female-young',.55); t(M+'caucasian-female-young',.30); t(M+'asian-female-young',.15)
     t(M+'universal-female-young-averagemuscle-averageweight',.75); t(M+'universal-female-young-maxmuscle-minweight',.25)
     t(M+'proportions/female-young-averagemuscle-averageweight-idealproportions',.6)
-    for f,w in {'head/head-oval':.5,'head/head-fat-decr':.35,'chin/chin-triangle':.35,'mouth/mouth-upperlip-volume-incr':.7,'mouth/mouth-lowerlip-volume-incr':.6,'mouth/mouth-angles-up':.35,'mouth/mouth-cupidsbow-incr':.3,
+    for f,w in {'head/head-oval':.5,'head/head-fat-decr':.35,'chin/chin-triangle':.35,'mouth/mouth-upperlip-volume-incr':.7,'mouth/mouth-lowerlip-volume-incr':.6,'mouth/mouth-angles-up':.35,'mouth/mouth-cupidsbow-incr':.45,'mouth/mouth-laugh-lines-out':.6,'head/head-age-decr':.35,'chin/chin-width-decr':.30,'chin/chin-height-decr':.15,'mouth/mouth-philtrum-volume-incr':.25,'nose/nose-hump-decr':.3,'nose/nose-base-up':.15,'neck/neck-double-decr':.3,
       'nose/nose-scale-horiz-decr':.35,'nose/nose-width3-decr':.25,'neck/neck-scale-vert-incr':.35,'neck/neck-scale-horiz-decr':.2}.items(): t(f,w)
     for s in 'lr':
-        for f,w in {'cheek-bones-incr':.5,'cheek-volume-decr':.25}.items(): t(f'cheek/{s}-{f}',w)
-        for f,w in {'eye-corner2-up':.35,'eye-scale-incr':.25}.items(): t(f'eyes/{s}-{f}',w)
+        for f,w in {'cheek-bones-incr':.55,'cheek-volume-incr':.18,'cheek-inner-incr':.25}.items(): t(f'cheek/{s}-{f}',w)
+        for f,w in {'eye-corner2-up':.45,'eye-scale-incr':.45,'eye-bag-decr':.6}.items(): t(f'eyes/{s}-{f}',w)
     sk=json.load(open(MH+'rigs/default.mhskel')); J={k:V[v].mean(0) for k,v in sk['joints'].items()}; W=json.load(open(MH+'rigs/default_weights.mhw'))['weights']
     b=np.unique([i for f in F['body'] for i,_ in f]); lo=V[b,1].min(); S=1.68/(V[b,1].max()-lo)
     fix=lambda v:np.stack([v[...,0],-v[...,2],v[...,1]-lo],-1)*S     # to Blender: z up, she faces -y

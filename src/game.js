@@ -3,7 +3,7 @@ import { buildBull } from './actors.js';
 import { buildRider, riderReady } from './rider.js';
 import { buildClub, buildRodeo, buildMech } from './stages.js';
 import { makePost } from './post.js';
-import { mulberry, crowdStep } from './crowd.js';
+import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
 
@@ -517,7 +517,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); });
-riderReady.then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; });
+Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; });
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
@@ -527,6 +527,8 @@ window.__pitch = () => S.pitch;
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
 window.__ui = () => ui;
+window.__cam = (a, b, f) => { cam.fov = f; cam.updateProjectionMatrix(); cam.position.set(...a); cam.lookAt(...b); post.comp.render(); };
+window.__crowd = (b, h) => stageObj.crowds.forEach(c => crowdStep(c, b, h));
 window.__view = (v, m) => { // test shots: put the camera on the rider
   if (m) { for (let i = 0; i < 40; i++) rider.update(1 / 60, scene, { mood: m }); }
   scene.updateMatrixWorld(true); const h = new THREE.Vector3(), q0 = new THREE.Quaternion(); const [k, a, d, up, fov, y] = { face: ['head', .35, .85, .04, 30, .06], front: ['chest', .45, 2.6, .1, 40, -.02], side: ['chest', 1.6, 2.6, .1, 40, -.02], back: ['chest', 2.8, 2.6, .5, 40, -.02], full: ['hips', .7, 4.2, .4, 40, -.1] }[v];

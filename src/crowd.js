@@ -1,38 +1,41 @@
 import * as THREE from 'three';
-const SK = ['#8a5a3c', '#c58c63', '#e0b08c', '#5c3a28', '#a8714c', '#d9a07a'];
+import { PEOPLE, PEOPLE_BIN } from './people.js';
+// Real bodies in the stands: eight dressed adults, each posed five ways (stand, clap, both arms up, fist up, phone up).
+// The card blends the poses, so hundreds of people cost sixteen draws and no work on the processor.
 export function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const hatGeo = (() => { const p = [[0, .13], [.05, .135], [.075, .11], [.08, .06], [.082, .02], [.13, .0], [.2, .015], [.2, .024], [.13, .012], [.085, .026], [0, .026]].map(v => new THREE.Vector2(v[0] * .9, v[1] * .9)); return new THREE.LatheGeometry(p, 14); })();
-export function crowd(scene, spots, seed, pal, lit = true) {
-  const r = mulberry(seed), n = spots.length, mk = (g, m) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; scene.add(i); return i; };
-  const M = (rough = .8) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough });
-  const torso = mk(new THREE.CapsuleGeometry(.17, .42, 4, 10), M()), head = mk(new THREE.SphereGeometry(.105, 14, 10), M(.6)), legs = mk(new THREE.CapsuleGeometry(.13, .62, 4, 8), M()), hat = mk(hatGeo, M(.9));
-  const armG = new THREE.CapsuleGeometry(.05, .5, 3, 6), armA = mk(armG, M()), armB = mk(armG, M());
-  const d = new THREE.Object3D(), c = new THREE.Color();
-  spots.forEach((s, i) => {
-    const sc = .93 + r() * .14, face = s.face ?? 0; const ph = () => { d.position.set(s.x, s.y, s.z); d.rotation.set(0, face, 0); d.scale.setScalar(sc); };
-    const loc = (o, x, y, z) => { const v = new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), face).multiplyScalar(sc); return [s.x + v.x, s.y + v.y, s.z + v.z]; };
-    const place = (mesh, x, y, z, rx, rz, col, scale = 1) => { const p = loc(0, x, y, z); d.position.set(...p); d.rotation.set(rx || 0, face, rz || 0); d.scale.setScalar(sc * scale); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, col); };
-    const cl = c.clone().set(pal[(r() * pal.length) | 0]).multiplyScalar(.6 + r() * .5); const sk = new THREE.Color(SK[(r() * SK.length) | 0]); const jn = new THREE.Color(['#202840', '#2a2a30', '#403028', '#183048'][(r() * 4) | 0]);
-    place(torso, 0, 1.18, 0, 0, 0, cl); place(head, 0, 1.68, 0, 0, 0, sk); place(legs, 0, .52, 0, 0, 0, jn);
-    const up = r() < .45; place(armA, -.24, up ? 1.55 : 1.15, 0, 0, up ? -.5 : .08, sk); place(armB, .24, r() < .3 ? 1.6 : 1.15, 0, 0, -.1, sk);
-    const hasHat = r() < .55; place(hat, 0, hasHat ? 1.74 : -9, 0, 0, 0, new THREE.Color(['#d8c8a0', '#1a1410', '#6a4a30', '#3a3a40'][(r() * 4) | 0]));
-  });
-  const parts = [torso, head, hat, armA, armB];
-  const ph = new Float32Array(n), amp = new Float32Array(n);
-  const r2 = mulberry(seed + 7);
-  for (let i = 0; i < n; i++) { ph[i] = r2(); amp[i] = r2() < .22 ? 1.9 + r2() : .6 + r2() * .7; }
-  const base = parts.map(m => { const b = new Float32Array(n); for (let i = 0; i < n; i++) b[i] = m.instanceMatrix.array[i * 16 + 13]; return b; });
-  return { parts, base, n, ph, amp };
+const SKIN = ['#6b4028', '#8a5636', '#4a2b1c', '#a87048', '#c99068', '#e0b090', '#5a3422', '#b98058'], HAIR = ['#0c0807', '#140c08', '#1e120b', '#2c1a0e', '#4a2e18', '#0a0708', '#6e4a26', '#3a3634'], LEGS = ['#1c2638', '#26324a', '#17171b', '#34302c', '#3a4a66', '#101014'], HATS = ['#d8c49a', '#15100d', '#5e3f26', '#e8e0cc', '#33302f'];
+let BIN = null; export const peopleReady = (async () => { const r = Uint8Array.from(atob(PEOPLE_BIN), c => c.charCodeAt(0)); BIN = await new Response(new Blob([r]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })();
+let TEX = null; const W = 1024, geo = {};
+function pack() { if (TEX) return; let n = 0; for (const p of PEOPLE) for (const l of p.lod) { l.base = n; n += l.n * 5; } const h = Math.ceil(n / W), D = new Float32Array(W * h * 4), oct = v => Math.round((v * .5 + .5) * 2047);
+  for (const p of PEOPLE) for (const l of p.lod) { const P = new Int16Array(BIN, l.p, l.n * 15), N = new Int8Array(BIN, l.nr, l.n * 15); for (let i = 0; i < l.n * 5; i++) { const o = (l.base + i) * 4, k = i * 3; D[o] = P[k] / 32767 * 2.6; D[o + 1] = P[k + 1] / 32767 * 2.6; D[o + 2] = P[k + 2] / 32767 * 2.6; let x = N[k], y = N[k + 1], z = N[k + 2]; const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; x /= s; y /= s; z /= s; if (z < 0) { const a = (1 - Math.abs(y)) * (x < 0 ? -1 : 1), b = (1 - Math.abs(x)) * (y < 0 ? -1 : 1); x = a; y = b; } D[o + 3] = oct(x) * 2048 + oct(y); } }
+  TEX = new THREE.DataTexture(D, W, h, THREE.RGBAFormat, THREE.FloatType); TEX.needsUpdate = true; }
+function shape(v, lod, hat) { const key = v + '_' + lod + (hat ? 'h' : ''); if (geo[key]) return geo[key]; const l = PEOPLE[v].lod[lod], g = new THREE.BufferGeometry(), P = new Int16Array(BIN, l.p, l.n * 3), pos = new Float32Array(l.n * 3); for (let i = 0; i < pos.length; i++) pos[i] = P[i] / 32767 * 2.6; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(BIN, l.nr, l.n * 3), 3, true)); g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(BIN, l.a, l.n * 4), 4)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(BIN, l.ix, hat ? l.ni : l.ni0), 1)); return geo[key] = g; }
+const U = { uBeat: { value: 0 }, uHype: { value: 0 } };
+function material(base, n) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'people'; m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uPose: { value: TEX }, uBase: { value: base }, uN: { value: n } });
+    s.vertexShader = `uniform sampler2D uPose; uniform int uBase, uN; uniform float uBeat, uHype; attribute vec4 aS, iA, iB; attribute vec3 iSkin, iTop, iLeg, iHair; varying vec3 vC, vQ; varying vec4 vS; flat varying float vPat;
+vec4 pf(float k) { int i = uBase + int(k) * uN + gl_VertexID; return texelFetch(uPose, ivec2(i % ${W}, i / ${W}), 0); }
+vec3 on(float f) { vec2 e = vec2(floor(f / 2048.), mod(f, 2048.)) / 2047. * 2. - 1.; vec3 v = vec3(e, 1. - abs(e.x) - abs(e.y)); if (v.z < 0.) v.xy = (1. - abs(v.yx)) * vec2(v.x < 0. ? -1. : 1., v.y < 0. ? -1. : 1.); return normalize(v); }
+` + s.vertexShader.replace('#include <beginnormal_vertex>', `float fb = fract(uBeat + iA.x * .3), hop = abs(sin(3.14159 * fb)); float lv = smoothstep(-.12, .12, uHype * 1.25 + .16 * sin(uBeat * .39 + iA.x * 40.) - iA.y); float mv = clamp(lv + (lv > .5 ? -1. : 1.) * (iA.w == 1. || iA.z == 1. ? .30 : .10) * hop * iB.x, 0., 1.);
+vec4 A = pf(iA.z), B = pf(iA.w); vec3 pp = mix(A.xyz, B.xyz, mv); float up = pp.y / 1.7; pp.x += sin(uBeat * 3.14159 + iA.x * 6.28) * .035 * iB.x * up * sqrt(max(up, 0.)); pp.y -= (.030 * iB.x * (1. - hop)) * smoothstep(.05, .85, pp.y); pp.y += hop * iB.y * uHype * .16; pp.z += .02 * iB.x * hop * up * up;
+vec3 objectNormal = mix(on(A.w), on(B.w), mv);
+int rg = int(aS.x + .5); vC = rg == 0 ? iSkin : rg == 1 ? iTop : rg == 2 ? iLeg : rg == 3 ? iHair : rg == 4 ? vec3(.028) : rg == 5 ? vec3(.62, .58, .55) : iB.z > .5 ? iHair : vec3(.02); vC = rg == 6 ? vec3(iB.z, iB.w, iB.w * iB.w * .8 + iB.w * .2) : vC; vC *= aS.y * .01; vS = vec4(aS.x, aS.z / 255., 0., 0.); vQ = position; vPat = floor(fract(iA.x * 7.31) * 6.);`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = pp;');
+    s.fragmentShader = 'varying vec3 vC, vQ; varying vec4 vS; flat varying float vPat;\n' + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb = vC; float rg = vS.x; if (abs(rg - 1.) < .4) { float fade = 1. - smoothstep(.25, .8, max(fwidth(vQ.y), fwidth(vQ.x)) * 26.); if (vPat < 2.) { vec2 g = fract(vQ.xy * 13.); float a = smoothstep(.0, .04, g.x) * smoothstep(.46, .42, g.x), b = smoothstep(.0, .04, g.y) * smoothstep(.46, .42, g.y), t = step(abs(g.x - .72), .03) + step(abs(g.y - .72), .03); diffuseColor.rgb *= mix(1., (1. - .42 * a) * (1. - .42 * b) + .22 * t, fade); } else if (vPat < 3.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75), fade * step(.5, fract(vQ.y * 9.)) * .8); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = abs(vS.x) < .4 ? .52 : abs(vS.x - 3.) < .4 ? .55 : abs(vS.x - 5.) < .4 ? .12 : abs(vS.x - 4.) < .4 ? .4 : .88;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vS.y; reflectedLight.indirectSpecular *= vS.y; reflectedLight.directDiffuse *= mix(1., vS.y, .6); reflectedLight.directSpecular *= vS.y;'); };
+  return m; }
+export function crowd(scene, spots, seed, pal, near) {
+  pack(); const r = mulberry(seed), sets = {}, lod = near ? 0 : 1; let last = -1, lk = -1;
+  for (const s of spots) { let v; do v = (r() * PEOPLE.length) | 0; while (v === last); last = v; const hat = PEOPLE[v].lod[lod].ni > PEOPLE[v].lod[lod].ni0 && r() < (near ? .28 : .5); (sets[v + (hat ? 'h' : '')] = sets[v + (hat ? 'h' : '')] || []).push(s); }
+  const d = new THREE.Object3D(), c = new THREE.Color(), meshes = [];
+  for (const key in sets) { const hat = key.endsWith('h'), v = parseInt(key), L = sets[key], l = PEOPLE[v].lod[lod], src = shape(v, lod, hat), g = new THREE.BufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); g.setIndex(src.index);
+    const n = L.length, at = (k, s) => { const a = new Float32Array(n * s); g.setAttribute(k, new THREE.InstancedBufferAttribute(a, s)); return a; }, sk = at('iSkin', 3), tp = at('iTop', 3), lg = at('iLeg', 3), hr = at('iHair', 3), A = at('iA', 4), B = at('iB', 4), m = new THREE.InstancedMesh(g, material(l.base, l.n), n), dark = 'w1 m1 m3'.includes(PEOPLE[v].name), pale = 'w2 w4 m2 m4'.includes(PEOPLE[v].name);
+    L.forEach((s, i) => { d.position.set(s.x, s.y, s.z); d.rotation.set(0, (s.face || 0) + (r() - .5) * .3, 0); d.scale.setScalar(.96 + r() * .08); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+      let k; do k = (r() * SKIN.length) | 0; while (dark ? k === 4 || k === 5 : pale ? k !== 3 && k !== 4 && k !== 5 && k !== 7 : 0); c.set(SKIN[k]).multiplyScalar((near ? .9 : .62) + r() * .2).toArray(sk, i * 3); const q = r(); c.set(q < .62 ? pal[(r() * pal.length) | 0] : ['#e9e6df', '#17171a', '#2c3a55', '#6a1f28'][(r() * 4) | 0]).multiplyScalar(.75 + r() * .4); if (near) c.lerp(new THREE.Color('#8a8490'), .12); c.toArray(tp, i * 3); c.set(LEGS[(r() * LEGS.length) | 0]).toArray(lg, i * 3); c.set(pale ? HAIR[(r() * HAIR.length) | 0] : HAIR[(r() * 3) | 0]).toArray(hr, i * 3);
+      const calm = r(), wild = r(); A.set([r(), .15 + r() * .95, calm < .55 ? 0 : calm < .75 ? 4 : 1, wild < .45 ? 2 : wild < .75 ? 3 : 1], i * 4); if (A[i * 4 + 2] === 1 && A[i * 4 + 3] === 1) A[i * 4 + 3] = 2; const h = c.set(HATS[(r() * HATS.length) | 0]); B.set([.6 + r() * .8, r() < .35 ? .6 + r() * .6 : .15, h.r, h.g], i * 4); });
+    m.frustumCulled = false; scene.add(m); meshes.push(m); }
+  if (near) { const t = document.createElement('canvas'); t.width = t.height = 64; const x = t.getContext('2d'), q = x.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.75)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); const sh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, .8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(t), transparent: true, depthWrite: false }), spots.length); spots.forEach((s, i) => { d.position.set(s.x, s.y + .012, s.z); d.rotation.set(0, s.face || 0, 0); d.scale.setScalar(1); d.updateMatrix(); sh.setMatrixAt(i, d.matrix); }); sh.frustumCulled = false; scene.add(sh); }
+  return { meshes };
 }
-export function crowdStep(h, beat, hype) {
-  if (!h || !h.parts) return;
-  const A = .05 + .17 * hype;
-  for (let p = 0; p < h.parts.length; p++) {
-    const m = h.parts[p], arr = m.instanceMatrix.array, b = h.base[p];
-    for (let i = 0; i < h.n; i++) {
-      const f = (beat + h.ph[i] * .3) % 1;
-      arr[i * 16 + 13] = b[i] + A * h.amp[i] * Math.abs(Math.sin(Math.PI * f));
-    }
-    m.instanceMatrix.needsUpdate = true;
-  }
-}
+export function crowdStep(h, beat, hype) { if (!h) return; U.uBeat.value = beat; U.uHype.value = hype; }
