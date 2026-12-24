@@ -13,7 +13,7 @@ let ui = 'menu';
 const MANUAL = q.get('manual') === '1';
 const LITE = q.get('lite') ? q.get('lite') === '1' : (matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
 let W = innerWidth, H = innerHeight;
-const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const pm = new THREE.PMREMGenerator(renderer);
@@ -25,14 +25,14 @@ const css = document.createElement('style'); css.textContent = `
   html,body{margin:0;overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
   .disp{font-family:'Bungee','Arial Black',sans-serif;font-weight:400;letter-spacing:.04em}
-  .pill{position:absolute;padding:7px 14px;border-radius:20px;background:var(--ink);backdrop-filter:blur(8px);font-weight:700;letter-spacing:.06em;font-size:14px}
+  .pill{position:absolute;padding:7px 14px;border-radius:20px;background:var(--ink);font-weight:700;letter-spacing:.06em;font-size:14px}
   #topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
   #time{font-size:30px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.7)}
   #gearChip{display:inline-block;margin-top:3px;font-size:11px;letter-spacing:.3em;color:var(--gold);opacity:0;transition:opacity .3s}
   #gearChip.show{opacity:.95}
   #best{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:12px;color:var(--gold)}
   #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;
-    background:var(--ink);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;
+    background:var(--ink);border:1px solid rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;
     display:flex;align-items:center;justify-content:center;font-size:20px;transition:transform .15s}
   #gearBtn:active{transform:scale(.92)}
   #puck{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:108px;height:108px;border-radius:50%;
@@ -74,7 +74,7 @@ const css = document.createElement('style'); css.textContent = `
   #count.pop{animation:cpop .62s ease-out}
   @keyframes cpop{0%{opacity:0;transform:scale(1.7)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
   #overCard{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,130%);width:min(86vw,360px);
-    background:var(--ink);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:18px 18px 16px;text-align:center;
+    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:18px 18px 16px;text-align:center;
     pointer-events:auto;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
   #overCard.show{transform:translate(-50%,0)}
   #ovTime{font-size:42px;color:var(--gold);line-height:1}
@@ -83,7 +83,7 @@ const css = document.createElement('style'); css.textContent = `
     background:linear-gradient(180deg,#ffe28a,#ffb02a);box-shadow:0 4px 0 #9a5a10;cursor:pointer;transition:transform .12s}
   #againBtn:active{transform:translateY(2px)}
   #sheet{position:absolute;left:50%;bottom:0;transform:translate(-50%,105%);width:min(92vw,400px);
-    background:var(--ink);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.2);border-radius:24px 24px 0 0;
+    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:24px 24px 0 0;
     padding:18px 18px calc(20px + env(safe-area-inset-bottom));pointer-events:auto;transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
   #sheet.show{transform:translate(-50%,0)}
   .shLbl{font-size:10.5px;letter-spacing:.3em;opacity:.65;margin:10px 0 6px}
@@ -149,25 +149,60 @@ const $ = id => document.getElementById(id);
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
 function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, spinM: 0, coil: 0, cueHot: false }; }
-function buildWorld() {
-  scene = new THREE.Scene(); rng = mulberry(7); L = LOOKS[look];
-  if (stageName === 'club') stageObj = buildClub(scene, L, rng, LITE); else stageObj = buildRodeo(scene, L, rng, LITE);
-  const old = scene.environment; scene.environment = pm.fromScene((stageObj && stageObj.envScene) || scene, .02, .1, 200).texture; if (old) old.dispose();
-  scene.environmentIntensity = stageName === 'club' ? .35 : (look === 'bayonetta' ? .45 : .5);
-  renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
-  setRim(look, stageName, stageObj && stageObj.sunDir);
-  mech = null; bull = null;
-  if (stageName === 'club') { mech = buildMech(look); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
-  else { bull = buildBull(look); scene.add(bull.root); mount = bull.seat; }
-  rider = buildRider(look, LITE); mount.add(rider.root);
+// ---------- worlds ----------
+// Each stage and look is built once and kept. A new ride puts everything back where it started; it never rebuilds.
+const worlds = new Map(), KEEP = 2;
+const wkey = (st, lk) => st + '|' + lk;
+function makeWorld(st, lk) {
+  const scene = new THREE.Scene(), L = LOOKS[lk], rng = mulberry(7), stageObj = st === 'club' ? buildClub(scene, L, rng, LITE) : buildRodeo(scene, L, rng, LITE);
+  const env = pm.fromScene((stageObj && stageObj.envScene) || scene, .02, .1, 200); scene.environment = env.texture;
+  scene.environmentIntensity = st === 'club' ? .35 : (lk === 'bayonetta' ? .45 : .5);
+  let mech = null, bull = null, mount;
+  if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
+  else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; }
+  const rider = buildRider(lk, LITE); mount.add(rider.root); let puffs;
   const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d');
   const pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128);
-  const pt = new THREE.CanvasTexture(pc); window.__puffs = [];
-  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); window.__puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
-  cam = new THREE.PerspectiveCamera(H > W ? 54 : 38, W / H, .1, 3000);
-  const Lp = Object.assign({}, L); if (stageName === 'rodeo' && look === 'bayonetta') { Lp.bloom = [.09, .45, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.32, contrast: 1.16, vig: .3 }); }
-  post = makePost(renderer, scene, cam, Lp, Math.round(W * renderer.getPixelRatio()), Math.round(H * renderer.getPixelRatio()), LITE);
-  if (stageName === 'rodeo') post.bokeh.enabled = false; else if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = 5.4;
+  const pt = new THREE.CanvasTexture(pc); puffs = [];
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
+  const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.09, .45, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.32, contrast: 1.16, vig: .3 }); }
+  const home = []; (mech || bull).root.traverse(o => home.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
+  return { st, lk, scene, L, Lp, stageObj, env, mech, bull, mount, rider, puffs, home, used: 0 };
+}
+function freeWorld(w) {
+  const mats = new Set(); for (const sc of [w.scene, w.stageObj && w.stageObj.envScene]) if (sc) sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh || (o.isLight && o.dispose)) o.dispose(); });
+  for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); w.env.dispose();
+}
+function getWorld(st, lk) {
+  let w = worlds.get(wkey(st, lk)); if (!w) { w = makeWorld(st, lk); worlds.set(wkey(st, lk), w); } w.used = performance.now(); return w;
+}
+function trim(cur) { while (worlds.size > KEEP) { let o = null; for (const [k, w] of worlds) if (w !== cur && (!o || w.used < o[1].used)) o = [k, w]; worlds.delete(o[0]); freeWorld(o[1]); } }
+function compileWorld(w, wait) { // same target and tone settings as the real frame, or the shaders would be built twice
+  renderer.setRenderTarget(post.comp.readBuffer); try { return wait ? renderer.compileAsync(w.scene, cam) : renderer.compile(w.scene, cam); } finally { renderer.setRenderTarget(null); }
+}
+let warming = false;
+async function warmOther() { // while the menu is up, get the other stage ready so switching to it does not stall
+  const st = stageName === 'club' ? 'rodeo' : 'club', lk = look, idle = () => new Promise(r => setTimeout(r, 30)), have = worlds.get(wkey(st, lk)); if (warming || MANUAL || ui !== 'menu' || (have && (have.done || have.ready))) return; warming = true;
+  try { const w = getWorld(st, lk); trim(world); setRim(look, stageName, world.stageObj && world.stageObj.sunDir); await idle(); if (!w.built) { await compileWorld(w, true); w.built = true; }
+    const seen = new Set(); const list = []; w.scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); list.push(t); } } });
+    for (w.tx = w.tx || 0; w.tx < list.length && ui === 'menu'; w.tx++) { renderer.initTexture(list[w.tx]); await idle(); }
+    // first draw of each piece also costs, so draw them a few at a time into a tiny hidden picture
+    const rt = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType }), ms = []; w.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isPoints) ms.push(o); });
+    for (w.mi = w.mi || 0; w.mi < ms.length && ui === 'menu' && world !== w; w.mi += 6) { const part = new Set(ms.slice(w.mi, w.mi + 6)), was = ms.map(o => [o.layers.mask, o.frustumCulled, o.visible]); ms.forEach(o => { if (part.has(o)) { o.frustumCulled = false; o.visible = true; } else o.layers.mask = 0; });
+      setRim(w.lk, w.st, w.stageObj && w.stageObj.sunDir); renderer.setRenderTarget(rt); renderer.render(w.scene, cam); renderer.setRenderTarget(null); setRim(look, stageName, world.stageObj && world.stageObj.sunDir); ms.forEach((o, k) => { [o.layers.mask, o.frustumCulled, o.visible] = was[k]; }); await idle(); }
+    rt.dispose(); if (w.mi >= ms.length) { w.done = true; window.__ready = st; } } catch (e) { console.warn(e); } warming = false;
+}
+let world = null;
+function buildWorld() {
+  const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w);
+  ({ scene, L, stageObj, mech, bull, mount, rider } = w); window.__puffs = w.puffs;
+  for (const [o, p, x, r, s] of w.home) { if (o.parent !== p && p) p.add(o); o.position.copy(x); o.quaternion.copy(r); o.scale.copy(s); }
+  rider.reset(); for (const u of w.puffs) u.sp.visible = false;
+  renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
+  setRim(look, stageName, stageObj && stageObj.sunDir);
+  if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix();
+  const px = renderer.getPixelRatio(); if (!post) post = makePost(renderer, scene, cam, Math.round(W * px), Math.round(H * px), LITE);
+  if (fresh) { post.use(scene, w.Lp); post.bokeh.enabled = !LITE && stageName !== 'rodeo'; if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = stageName === 'rodeo' ? (L.focus || 6) : 5.4; if (!w.ready) { w.ready = true; compileWorld(w, false); } }
   S = newState();
   syncSegs();
   $('stamWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
@@ -516,8 +551,8 @@ function frame() {
   }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); });
-Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; });
+addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); });
+Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warmOther(); }, 1500); });
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
