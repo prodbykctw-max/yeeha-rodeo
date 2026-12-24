@@ -20,16 +20,19 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, res: { value: new THREE.V
     c=(c-.5)*contrast+.5;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=c*gain+lift*(1.-c);
     vec2 q=vUv-.5;float v=smoothstep(.25,.95,length(q*vec2(1.,.8))*1.5);c*=1.-vig*v;
     c+=(h(vUv*res)-.5)*grain;gl_FragColor=vec4(clamp(c,0.,1.),1.);}` };
-export function makePost(renderer, scene, camera, L, W, Hh, lite) {
+// One set of screen buffers for the whole game. use() points it at a world; size() follows the window.
+export function makePost(renderer, scene, camera, W, Hh, lite) {
   const rt = new THREE.WebGLRenderTarget(W, Hh, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 });
   const comp = new EffectComposer(renderer, rt); comp.setSize(W, Hh);
-  comp.addPass(new RenderPass(scene, camera));
-  comp.addPass(new UnrealBloomPass(new THREE.Vector2(lite ? W >> 1 : W, lite ? Hh >> 1 : Hh), L.bloom[0] * (lite ? .6 : 1), L.bloom[1], L.bloom[2]));
-  let bokeh = { enabled: false, uniforms: { focus: { value: 6 } } };
-  if (!lite) { bokeh = new BokehPass(scene, camera, { focus: L.focus || 6, aperture: L.aperture || .00018, maxblur: L.maxblur || .012 }); comp.addPass(bokeh); }
+  const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(W, Hh), 0, 0, 0); comp.addPass(rp); comp.addPass(bloom);
+  let bokeh = { enabled: false, uniforms: { focus: { value: 6 }, aperture: { value: 0 }, maxblur: { value: 0 } } };
+  if (!lite) { bokeh = new BokehPass(scene, camera, { focus: 6, aperture: .00018, maxblur: .012 }); comp.addPass(bokeh); }
   comp.addPass(new OutputPass());
-  const g = new ShaderPass(GRADE); const u = g.uniforms; u.res.value.set(W, Hh);
-  u.contrast.value = L.grade.contrast; u.sat.value = L.grade.sat; u.vig.value = L.grade.vig; u.grain.value = L.grade.grain; u.lift.value.set(...L.grade.lift); u.gain.value.set(...L.grade.gain); u.kuw.value = lite ? 0 : L.grade.kuw; u.mixk.value = L.grade.kuwMix ?? 1;
-  if (lite) u.grain.value = Math.min(L.grade.grain, .02);
-  comp.addPass(g); return { comp, bokeh };
+  const g = new ShaderPass(GRADE), u = g.uniforms; u.res.value.set(W, Hh); comp.addPass(g);
+  const use = (scene, L) => {
+    rp.scene = scene; bokeh.scene = scene; bloom.strength = L.bloom[0] * (lite ? .6 : 1); bloom.radius = L.bloom[1]; bloom.threshold = L.bloom[2];
+    bokeh.uniforms.aperture.value = L.aperture || .00018; bokeh.uniforms.maxblur.value = L.maxblur || .012;
+    u.contrast.value = L.grade.contrast; u.sat.value = L.grade.sat; u.vig.value = L.grade.vig; u.grain.value = lite ? Math.min(L.grade.grain, .02) : L.grade.grain; u.lift.value.set(...L.grade.lift); u.gain.value.set(...L.grade.gain); u.kuw.value = lite ? 0 : L.grade.kuw; u.mixk.value = L.grade.kuwMix ?? 1;
+  };
+  return { comp, bokeh, use, size: (w, h) => { comp.setSize(w, h); u.res.value.set(w, h); } };
 }
