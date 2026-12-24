@@ -57,23 +57,3 @@ export function buildBull(look) {
   const seat = new THREE.Object3D(); seat.position.set(0, 1.53, .05); body.add(seat);
   return { root, body, head, legs, tail, seat };
 }
-export function buildRider(look) {
-  const root = new THREE.Group(), legL = meshFor('legL', look), legR = meshFor('legR', look); root.add(legL, legR);
-  const torso = new THREE.Group(); root.add(torso); const t = meshFor('torso', look); t.position.set(0, 0, 0); torso.add(t);
-  const aH = meshFor('armHat', look), aR = meshFor('armRope', look); torso.add(aH, aR);
-  // shades
-  const blk = new THREE.MeshPhysicalMaterial({ color: 0x08060a, roughness: .06, metalness: .2, clearcoat: 1 });
-  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), blk); l.scale.set(.036, .026, .01); l.position.set(.04 * s, .728, .104); torso.add(l);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(.004, .006, .1), blk); arm.position.set(.082 * s, .735, .055); torso.add(arm); }
-  const br = new THREE.Mesh(new THREE.BoxGeometry(.03, .008, .008), blk); br.position.set(0, .74, .108); torso.add(br);
-  const goldM = new THREE.MeshPhysicalMaterial({ color: 0xd8b050, roughness: .22, metalness: 1 });
-  for (const [r, y, tx] of [[.052, .628, 1.25], [.066, .600, 1.32]]) { const ch = new THREE.Mesh(new THREE.TorusGeometry(r, .005, 8, 36), goldM); ch.position.set(0, y, .035); ch.rotation.x = tx; torso.add(ch); }
-  // cowboy hat in the raised hand
-  const pr = [[0, .13], [.05, .135], [.078, .115], [.083, .07], [.085, .03], [.1, .012], [.17, .004], [.215, .018], [.216, .026], [.17, .014], [.1, .02], [0, .02]].map(p => new THREE.Vector2(p[0], p[1]));
-  const hg = new THREE.LatheGeometry(pr, 40); const hp = hg.attributes.position; for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), z = hp.getZ(i), r = Math.hypot(x, z); if (r > .09) hp.setY(i, hp.getY(i) + 1.1 * (x * x) * (r - .09) * 1.6 - .5 * z * z * (r - .09)); }
-  hg.computeVertexNormals(); const hat = new THREE.Mesh(hg, dressHero(new THREE.MeshPhysicalMaterial({ color: 0x0c0a0e, roughness: .85, sheen: .6, sheenColor: new THREE.Color('#444') }), 'felt')); hat.castShadow = true;
-  const hatG = new THREE.Group(); hatG.add(hat); const band = new THREE.Mesh(new THREE.CylinderGeometry(.086, .088, .02, 30, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a1a22, roughness: .6, side: THREE.DoubleSide })); band.position.y = .045; hatG.add(band);
-  hatG.position.set(.14, .435 + .05, .11); hatG.rotation.set(-.3, 0, -.55); aH.add(hatG);
-  root.position.set(0, 0, 0);
-  return { root, torso, legL, legR, armHat: aH, armRope: aR, hat: hatG };
-}

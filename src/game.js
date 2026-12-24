@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildBull, buildRider } from './actors.js';
+import { buildBull } from './actors.js';
+import { buildRider, riderReady } from './rider.js';
 import { buildClub, buildRodeo, buildMech } from './stages.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep } from './crowd.js';
@@ -158,7 +159,7 @@ function buildWorld() {
   mech = null; bull = null;
   if (stageName === 'club') { mech = buildMech(look); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
   else { bull = buildBull(look); scene.add(bull.root); mount = bull.seat; }
-  rider = buildRider(look); mount.add(rider.root);
+  rider = buildRider(look, LITE); mount.add(rider.root);
   const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d');
   const pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128);
   const pt = new THREE.CanvasTexture(pc); window.__puffs = [];
@@ -424,6 +425,7 @@ function step(dt) {
   rider.armHat.rotation.z = .5 * Math.sin(5.5 * T) * (.4 + I);
   rider.armHat.rotation.x = .35 * Math.cos(5.5 * T) * (.4 + I);
   rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
+  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); rider.update(dt, scene, { mood: { smile: (1 - grit) * (.55 + .4 * (S.hype || 0)), grit: grit * .85, yell: 0, brow: .3 * (1 - grit) } }); }
   if (mode === 'ride' && S.ride >= 8 && !S.q8) { S.q8 = true; S.hype = 1.2; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
   if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t;
@@ -464,7 +466,7 @@ function puffStep(dt) {
     const sc = .5 + 2.1 * k; u.sp.scale.set(sc, sc * .7, 1); u.sp.material.opacity = .5 * (1 - k); }
 }
 function fallStep(dt) {
-  puffStep(dt); S.shake = Math.max(0, S.shake - dt * 1.4);
+  puffStep(dt); S.shake = Math.max(0, S.shake - dt * 1.4); rider.update(dt, scene, { loose: S.fallV ? 1 : .25, mood: S.fallV ? { yell: 1 } : { grit: .4 } });
   if (!S.fallV) return; S.fallV.y -= 9.8 * dt;
   rider.root.position.addScaledVector(S.fallV, dt);
   rider.root.rotation.x += (S.spinX || -3.2) * dt; rider.root.rotation.z += (S.spinZ || 0) * dt;
@@ -503,7 +505,7 @@ function frame() {
     if (ui === 'menu' || ui === 'count') {
       S.menuA = (S.menuA || 0) + dt * (ui === 'count' ? .04 : .1);
       const r = stageName === 'club' ? 6.4 : 8.0;
-      cam.position.set(Math.sin(S.menuA) * r, 2.4, Math.cos(S.menuA) * r); cam.lookAt(0, 1.4, 0);
+      cam.position.set(Math.sin(S.menuA) * r, 2.4, Math.cos(S.menuA) * r); cam.lookAt(0, 1.4, 0); rider.update(dt, scene, { mood: { smile: .8, brow: .3 } });
     }
     post.comp.render();
   }
@@ -515,7 +517,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); });
-buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true;
+riderReady.then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; });
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
@@ -525,3 +527,7 @@ window.__pitch = () => S.pitch;
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
 window.__ui = () => ui;
+window.__view = (v, m) => { // test shots: put the camera on the rider
+  if (m) { for (let i = 0; i < 40; i++) rider.update(1 / 60, scene, { mood: m }); }
+  scene.updateMatrixWorld(true); const h = new THREE.Vector3(), q0 = new THREE.Quaternion(); const [k, a, d, up, fov, y] = { face: ['head', .35, .85, .04, 30, .06], front: ['chest', .45, 2.6, .1, 40, -.02], side: ['chest', 1.6, 2.6, .1, 40, -.02], back: ['chest', 2.8, 2.6, .5, 40, -.02], full: ['hips', .7, 4.2, .4, 40, -.1] }[v];
+  rider.bones[k].getWorldPosition(h); mount.getWorldQuaternion(q0); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q0), an = Math.atan2(f.x, f.z) + a; h.y += y; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(h.x + Math.sin(an) * d, h.y + up, h.z + Math.cos(an) * d); cam.lookAt(h); post.comp.render(); };
