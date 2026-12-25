@@ -34,6 +34,13 @@ export function buildMech(look) {
   const root = new THREE.Group(), steel = std({ color: 0x15151a, roughness: .35, metalness: .9 }), chrome = std({ color: 0xc8c8d0, roughness: .15, metalness: 1 });
   const leather = dress(new THREE.MeshPhysicalMaterial({ map: stitched(512, 512, look === 'frazetta' ? '#5a3320' : '#4a2a46', look === 'frazetta' ? '#d8b070' : '#e6c27a'), roughness: .5, clearcoat: .5, clearcoatRoughness: .4 }), { kind: 'worn', tile: 1.1, bump: .3, rough: .45, tint: .45, along: 'y', rim: 1 });
   const pivot = new THREE.Group(); pivot.position.y = .58; root.add(pivot);                                  // the part that bucks
+  // padded crash-mattress ring on the floor, like a real bull pit (hides the mechanism, kills the float)
+  const padMat = dress(std({ color: look === 'frazetta' ? 0x7a1322 : 0x4a1230, roughness: .62, clearcoat: .35, clearcoatRoughness: .5 }), { kind: 'worn', tile: 2.2, bump: .25, rough: .4, tint: .3, rim: .8 });
+  const floorPad = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, .12, 40), padMat); floorPad.position.y = -.28; floorPad.receiveShadow = true; root.add(floorPad);
+  const segN = 12;
+  for (let i = 0; i < segN; i++) { const a = i / segN * Math.PI * 2; const cush = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .42, 8, 16), padMat);
+    cush.position.set(Math.cos(a) * .82, -.08, Math.sin(a) * .82); cush.rotation.set(Math.PI / 2, 0, -a); cush.scale.set(1, 1, .82); cush.castShadow = true; cush.receiveShadow = true; root.add(cush); }
+  const padTop = new THREE.Mesh(new THREE.TorusGeometry(.82, .22, 14, 40), padMat); padTop.position.y = .12; padTop.rotation.x = Math.PI / 2; padTop.castShadow = true; root.add(padTop);
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, .5, 24), steel); ped.position.y = .25 + .05; ped.castShadow = true; root.add(ped);
   for (const [x, z] of [[.42, .42], [-.42, .42], [.42, -.42], [-.42, -.42]]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .42, 12), chrome); sp.position.set(x, .3, z); sp.rotation.set(z * .5, 0, -x * .5); sp.castShadow = true; root.add(sp);
     for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(new THREE.TorusGeometry(.05, .01, 6, 16), chrome); c.position.set(x * (1 - k * .02), .15 + k * .05, z * (1 - k * .02)); c.rotation.x = Math.PI / 2; root.add(c); } }
