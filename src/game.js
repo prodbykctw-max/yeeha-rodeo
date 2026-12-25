@@ -65,6 +65,7 @@ const css = document.createElement('style'); css.textContent = `
   .ov.show{opacity:1;pointer-events:auto}
   #logo{font-size:min(19vw,118px);color:var(--gold);line-height:.95;text-align:center;transform:rotate(-2deg);
     text-shadow:0 0 14px rgba(255,210,74,.5),0 0 44px rgba(255,42,106,.75),0 6px 0 #6a0e2c}
+  #logoSub{display:block;font-size:.42em;line-height:1.05;letter-spacing:.06em;margin-top:.04em;transform:rotate(1.2deg)}
   #pickZone{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:118px;margin:22px 0 calc(26px + env(safe-area-inset-bottom))}
   #pickZone #playBtn{margin:0}
   #menu .segRow.pick{display:none;gap:min(14px,3vw);margin:0;max-width:96vw}
@@ -135,7 +136,7 @@ document.head.appendChild(css);
 const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="topbar"><div id="time" class="disp">0.0s</div><div id="gearChip" class="disp">GEAR 1</div></div>
   <div id="best" class="disp"></div>
-  <div id="gearBtn">\u2630</div>
+  <div id="gearBtn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 7.3c5-.6 10 .3 15.200-.2M4.100 12.400c5.300.3 10.400-.6 15.700 0M4.800 17.300c4.800-.5 9.600.3 14.500-.4"/></svg></div>
   <div id="cue" class="disp"><svg id="cueA" viewBox="0 0 24 24"><path d="M5 8 L12 16 L19 8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="cueT"></span></div><div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
   <div id="tip"></div>
   <div id="gripLbl" style="display:none"></div>
@@ -148,7 +149,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="menu" class="ov show">
     <div style="flex:1"></div>
     <img id="brandMark" style="height:min(11vh,88px);filter:drop-shadow(0 0 18px rgba(255,30,50,.75))">
-    <div id="logo" class="disp">YEEHA<br>RIDE</div>
+    <div id="logo" class="disp">YEEHA<span id="logoSub">RODEO</span></div>
     <div id="pickZone">
       <div id="playBtn" class="disp">TAP TO RIDE</div>
       <div class="segRow pick" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
@@ -165,7 +166,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     </div>
   </div>
   <div id="sheet">
-    <div id="sheetClose">\u2715</div>
+    <div id="sheetClose"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.700 6.200c3.900 3.700 8 7.800 12.600 11.900M18.400 5.700c-4 4-8.100 8.200-12.300 12.700"/></svg></div>
     <div class="shLbl">MODE</div><div class="segRow" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
     <div class="shLbl">STAGE</div><div class="segRow" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
     <div class="shLbl">LOOK</div><div class="segRow" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>

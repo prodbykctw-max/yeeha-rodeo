@@ -1,4 +1,4 @@
-# Yeeha Ride
+# Yeeha Rodeo
 
 Riding game for LAYA's single "Yeeha". Two stages (club mechanical bull, outdoor rodeo stallion), two looks (Bayonetta, Frazetta), two modes (ride, buck).
 
