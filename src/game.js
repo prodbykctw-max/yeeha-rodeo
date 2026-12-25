@@ -23,14 +23,14 @@ const pm = new THREE.PMREMGenerator(renderer);
 // ---------- HUD ----------
 const css = document.createElement('style'); css.textContent = `
   @font-face{font-family:'Marker';src:url(data:font/woff2;base64,MARKER_B64) format('woff2');font-display:swap}
-  :root{--gold:#ffd24a;--pink:#ff2a6a;--ink:rgba(12,8,18,.72)}
+  :root{--gold:#ffd24a;--pink:#ff2a6a;--ink:rgba(13,9,17,.9)}
   html,body{margin:0;overflow:hidden;background:#000;font-family:'Marker','Segoe UI',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
   .disp{font-family:'Marker','Arial Black',sans-serif;font-weight:400;letter-spacing:.03em}
-  .pill{position:absolute;padding:7px 14px;border-radius:20px;background:var(--ink);font-weight:700;letter-spacing:.06em;font-size:14px}
+  .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.06em;font-size:14px}
   #topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
   #time{font-size:30px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.7)}
-  #gearChip{display:inline-block;margin-top:3px;font-size:11px;letter-spacing:.3em;color:var(--gold);opacity:0;transition:opacity .3s}
+  #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.08em;color:var(--gold);opacity:0;transition:opacity .3s}
   #gearChip.show{opacity:.95}
   #best{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:12px;color:var(--gold)}
   #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;
@@ -51,8 +51,8 @@ const css = document.createElement('style'); css.textContent = `
   @keyframes nU{to{transform:scale(1.07) translateY(-9px)}}@keyframes nD{to{transform:scale(1.07) translateY(9px)}}
   @keyframes nL{to{transform:scale(1.07) translateX(-11px)}}@keyframes nR{to{transform:scale(1.07) translateX(11px)}}
   #banner{position:absolute;top:33%;left:0;right:0;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(13vw,88px);
-    color:var(--gold);text-shadow:0 0 22px rgba(255,80,160,.9),0 5px 0 #7a1030;opacity:0;transform:scale(.7);transition:all .22s cubic-bezier(.2,1.6,.4,1)}
-  #banner.show{opacity:1;transform:scale(1)}
+    color:var(--gold);text-shadow:0 0 22px rgba(255,80,160,.9),0 5px 0 #7a1030;opacity:0;transform:scale(.7) rotate(-1.4deg);transition:all .22s cubic-bezier(.2,1.6,.4,1)}
+  #banner.show{opacity:1;transform:scale(1) rotate(-1.4deg)}
   #sub{position:absolute;top:56%;left:0;right:0;text-align:center;font-size:17px;font-weight:700;opacity:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.8)}
   #sub.show{opacity:.95}
   #tip{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6}
@@ -60,40 +60,40 @@ const css = document.createElement('style'); css.textContent = `
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
     background:linear-gradient(180deg,rgba(8,4,14,.25) 0%,rgba(8,4,14,.62) 70%,rgba(8,4,14,.88) 100%);opacity:0;pointer-events:none;transition:opacity .3s}
   .ov.show{opacity:1;pointer-events:auto}
-  #logo{font-size:min(19vw,118px);color:var(--gold);line-height:.95;text-align:center;
+  #logo{font-size:min(19vw,118px);color:var(--gold);line-height:.95;text-align:center;transform:rotate(-2deg);
     text-shadow:0 0 14px rgba(255,210,74,.5),0 0 44px rgba(255,42,106,.75),0 6px 0 #6a0e2c}
-  #tag{font-size:10.5px;letter-spacing:.26em;color:#ffb7cd;margin:10px 14px 20px;text-align:center}
+  #tag{font-size:12px;letter-spacing:.05em;color:#ffb7cd;margin:9px 14px 19px;text-align:center;transform:rotate(-.6deg)}
   .segRow{display:flex;gap:8px;margin:5px 0;pointer-events:auto}
-  .seg{padding:11px 17px;border-radius:14px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);
+  .seg{padding:11px 17px;border-radius:9px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);
     font-size:13px;font-weight:800;letter-spacing:.09em;color:#e8dff0;cursor:pointer;transition:all .15s}
   .seg:active{transform:scale(.95)}
-  .seg.on{background:linear-gradient(135deg,#ff2a6a,#b0186a);border-color:#ff6a9a;color:#fff;box-shadow:0 2px 14px rgba(255,42,106,.45)}
+  .seg.on{background:#d91e36;border-color:#ff5a74;color:#fff;box-shadow:0 2px 8px rgba(217,30,54,.3)}
   #playBtn{margin:22px 0 calc(26px + env(safe-area-inset-bottom));padding:19px 64px;border-radius:999px;font-size:24px;color:#2a0714;
-    background:linear-gradient(180deg,#ffe28a,#ffb02a);box-shadow:0 6px 0 #9a5a10,0 10px 28px rgba(255,176,42,.4);cursor:pointer;transition:transform .12s}
-  #playBtn:active{transform:translateY(3px) scale(.98)}
+    background:#ffb937;box-shadow:0 6px 0 #9a5a10;cursor:pointer;transition:transform .12s;transform:rotate(-1deg)}
+  #playBtn:active{transform:translateY(3px) scale(.98) rotate(-1deg)}
   #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
     font-size:min(34vw,210px);color:var(--gold);text-shadow:0 0 30px rgba(255,80,160,.95),0 8px 0 #7a1030;opacity:0}
   #count.pop{animation:cpop .62s ease-out}
   @keyframes cpop{0%{opacity:0;transform:scale(1.7)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
   #overCard{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,130%);width:min(86vw,360px);
-    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:18px 18px 16px;text-align:center;
+    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:13px;padding:18px 18px 16px;text-align:center;
     pointer-events:auto;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
-  #overCard.show{transform:translate(-50%,0)}
+  #overCard.show{transform:translate(-50%,0) rotate(-.6deg)}
   #ovTime{font-size:42px;color:var(--gold);line-height:1}
-  #ovLbl{font-size:11px;letter-spacing:.3em;opacity:.7;margin:3px 0 12px}
-  #againBtn{display:block;width:100%;padding:15px 0;border-radius:14px;font-size:19px;color:#2a0714;
-    background:linear-gradient(180deg,#ffe28a,#ffb02a);box-shadow:0 4px 0 #9a5a10;cursor:pointer;transition:transform .12s}
+  #ovLbl{font-size:12px;letter-spacing:.06em;opacity:.75;margin:3px 0 12px}
+  #againBtn{display:block;width:100%;padding:15px 0;border-radius:11px;font-size:19px;color:#2a0714;
+    background:#ffb937;box-shadow:0 4px 0 #9a5a10;cursor:pointer;transition:transform .12s}
   #againBtn:active{transform:translateY(2px)}
   #sheet{position:absolute;left:50%;bottom:0;transform:translate(-50%,105%);width:min(92vw,400px);
-    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:24px 24px 0 0;
+    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;
     padding:18px 18px calc(20px + env(safe-area-inset-bottom));pointer-events:auto;transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
   #sheet.show{transform:translate(-50%,0)}
-  .shLbl{font-size:10.5px;letter-spacing:.3em;opacity:.65;margin:10px 0 6px}
+  .shLbl{font-size:11.5px;letter-spacing:.06em;opacity:.7;margin:10px 0 6px}
   #sheetClose{position:absolute;top:10px;right:14px;font-size:22px;opacity:.7;cursor:pointer;padding:4px 8px}
   #buckBtn{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;
     display:none;align-items:center;justify-content:center;font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;
-    background:radial-gradient(circle at 35% 30%,#ffe28a,#ffb02a 70%,#d98a18);border:3px solid rgba(255,255,255,.4);
-    box-shadow:0 5px 0 #9a5a10,0 8px 22px rgba(255,176,42,.35);transition:transform .1s,border-color .2s}
+    background:#ffb937;border:3px solid rgba(255,255,255,.4);
+    box-shadow:0 5px 0 #9a5a10;transition:transform .1s,border-color .2s}
   #buckBtn:active{transform:scale(.92) translateY(3px)}
   #buckBtn.hot{animation:bpulse .5s infinite alternate;border-color:#7dff9a}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
@@ -120,7 +120,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="gripLbl" style="display:none"></div>
   <div id="gripWrap" style="position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);overflow:hidden;display:none"><div id="grip" style="height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#ff2a6a,#ffd24a)"></div></div>
   <div id="stamWrap" style="position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:7px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;display:none"><div id="stam" style="height:100%;width:100%;background:linear-gradient(90deg,#49d0ff,#a0ffd0)"></div></div>
-  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:10px;letter-spacing:.24em;color:#ffb7cd;display:none">HER GRIP</div>
+  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.07em;color:#ffb7cd;display:none">HER GRIP</div>
   <div id="puck"><div id="dot"></div></div>
   <div id="buckBtn" class="disp">BUCK</div>
   <div id="count" class="disp"></div>
@@ -128,7 +128,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     <div style="flex:1"></div>
     <img id="brandMark" style="height:min(11vh,88px);filter:drop-shadow(0 0 18px rgba(255,30,50,.75))">
     <div id="logo" class="disp">YEEHA<br>RIDE</div>
-    <div id="tag">HOLD ON \u00B7 OR BUCK \u00B7 8 SECONDS TO GLORY</div>
+    <div id="tag">STAY ON FOR 8. OR BUCK HER OFF.</div>
     <div class="segRow" data-k="mode"><div class="seg disp on" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
     <div class="segRow" data-k="stage"><div class="seg disp on" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
     <div class="segRow" data-k="look"><div class="seg disp on" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
@@ -217,7 +217,7 @@ function buildWorld() {
   $('gripWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('barLbl').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('puck').style.display = mode === 'ride' && ui === 'play' ? 'block' : 'none'; $('buckBtn').style.display = mode === 'bull' && ui === 'play' ? 'flex' : 'none'; $('cue').className = '';
-  $('tip').textContent = mode === 'bull' ? 'drag to spin her \u00B7 hit BUCK when she dips' : 'lean the way the arrow says';
+  $('tip').textContent = mode === 'bull' ? 'drag spins her. buck on the dip.' : 'lean where the arrow points';
   banner('', ''); updHud();
 }
 function banner(big, small) { $('banner').textContent = big; $('banner').classList.toggle('show', !!big); $('sub').textContent = small; $('sub').classList.toggle('show', !!small); }
@@ -338,7 +338,7 @@ document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click
 }));
 function startRide() {
   initAudio(); buildWorld(); setUi('count'); $('sheet').classList.remove('show'); paused = false;
-  banner('', mode === 'bull' ? 'SPIN HER WILD \u00B7 HIT BUCK WHEN SHE DIPS' : 'LEAN THE WAY THE ARROW SAYS \u00B7 LAST 8s');
+  banner('', mode === 'bull' ? 'SPIN HER DIZZY. BUCK WHEN SHE DIPS.' : 'LEAN WHERE THE ARROW POINTS');
   const seq = ['3', '2', '1', 'RIDE!']; let k = 0;
   const tick = () => {
     if (ui !== 'count') return;
@@ -368,7 +368,7 @@ function doBuck() {
   const whipped = (S.spinM || 0) > .6; S.spinM *= .25;
   S.herGrip = S.herGrip - drain <= .05 ? 0 : S.herGrip - drain;
   S.cueHot = false;
-  const c = $('cue'); $('cueT').textContent = whipped && apex > .3 ? 'WHIPPED \u2014 BIG HIT!' : apex > .4 ? 'GOOD HIT!' : 'WEAK BUCK';
+  const c = $('cue'); $('cueT').textContent = whipped && apex > .3 ? 'BIG HIT!' : apex > .4 ? 'GOOD HIT!' : 'WEAK BUCK';
   c.className = 'show ' + (drain > .13 ? 'good' : 'bad');
   setTimeout(() => { if (mode === 'bull' && !S.over && !S.cueHot) $('cue').className = ''; }, 430);
   if (S.herGrip <= 0) throwRider();
@@ -387,7 +387,7 @@ function step(dt) {
     S.yaw += dt * lean.z * (stageName === 'club' ? 2.6 : 0);
     S.spinM = Math.max(0, Math.min(1, S.spinM + (Math.abs(lean.z) > .5 ? dt * .7 : -dt * .9)));
     const hot = S.cool <= 0 && S.stam >= .25 && -S.pitch > .1;
-    if (hot !== S.cueHot) { S.cueHot = hot; const c = $('cue'); if (hot) { $('cueT').textContent = 'NOW \u2014 BUCK!'; c.className = 'show good dD'; } else { c.className = ''; } }
+    if (hot !== S.cueHot) { S.cueHot = hot; const c = $('cue'); if (hot) { $('cueT').textContent = 'BUCK NOW!'; c.className = 'show good dD'; } else { c.className = ''; } }
     const bb = $('buckBtn'); bb.classList.toggle('hot', hot); bb.classList.toggle('whip', S.spinM > .6);
     const dim = (S.cool > 0 || S.stam < .25) ? '.45' : '1'; if (bb.style.opacity !== dim) bb.style.opacity = dim;
     // she recovers slowly while the bull rests
@@ -470,7 +470,7 @@ function step(dt) {
   rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
   { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); rider.update(dt, scene, { mood: { smile: (1 - grit) * (.55 + .4 * (S.hype || 0)), grit: grit * .85, yell: 0, brow: .3 * (1 - grit) } }); }
   if (mode === 'ride' && S.ride >= 8 && !S.q8) { S.q8 = true; S.hype = 1.2; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
-  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear + ' \u2014 FASTER'); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
+  if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t;
   puffStep(dt); updHud();
 }
@@ -493,7 +493,7 @@ function showOver(t) {
 function fall() {
   S.over = true; S.fell = true; S.hype = 1.3; sCheer(.5); S.best = Math.max(S.best, S.ride); $('cue').className = '';
   detachRider(0);
-  banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED \u00B7 ' + S.ride.toFixed(1) + 's' : ''); showOver(S.ride);
+  banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED. ' + S.ride.toFixed(1) + 's' : ''); showOver(S.ride);
 }
 function dustBurst(p) {
   S.puffT = 0;
