@@ -4911,7 +4911,7 @@ int rg = int(aS.x + .5); vC = rg == 0 ? iSkin : rg == 1 ? iTop : rg == 2 ? iLeg 
   #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.08em;color:var(--gold);opacity:0;transition:opacity .3s}
   #gearChip.show{opacity:.95}
   #best{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:12px;color:var(--gold)}
-  #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;
+  #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:52% 48% 47% 53%/50% 54% 46% 50%;transform:rotate(2deg);
     background:var(--ink);border:1px solid rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;
     display:flex;align-items:center;justify-content:center;font-size:20px;transition:transform .15s}
   #gearBtn:active{transform:scale(.92)}
@@ -4942,37 +4942,39 @@ int rg = int(aS.x + .5); vC = rg == 0 ? iSkin : rg == 1 ? iTop : rg == 2 ? iLeg 
     text-shadow:0 0 14px rgba(255,210,74,.5),0 0 44px rgba(255,42,106,.75),0 6px 0 #6a0e2c}
   #tag{font-size:12px;letter-spacing:.05em;color:#ffb7cd;margin:9px 14px 19px;text-align:center;transform:rotate(-.6deg)}
   .segRow{display:flex;gap:8px;margin:5px 0;pointer-events:auto}
-  .seg{padding:11px 17px;border-radius:9px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18);
-    font-size:13px;font-weight:800;letter-spacing:.09em;color:#e8dff0;cursor:pointer;transition:all .15s}
+  .seg{padding:11px 17px;background:rgba(22,14,24,.85);border:2.5px solid rgba(245,233,208,.45);border-radius:14px 5px 12px 6px/6px 13px 5px 15px;
+    font-size:13px;letter-spacing:.05em;color:#f0e6d8;cursor:pointer;transition:all .15s;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
+  .segRow .seg:first-child{transform:rotate(-.8deg)}
+  .segRow .seg:last-child{transform:rotate(.7deg);border-radius:6px 13px 5px 14px/15px 6px 12px 5px}
   .seg:active{transform:scale(.95)}
-  .seg.on{background:#d91e36;border-color:#ff5a74;color:#fff;box-shadow:0 2px 8px rgba(217,30,54,.3)}
-  #playBtn{margin:22px 0 calc(26px + env(safe-area-inset-bottom));padding:19px 64px;border-radius:999px;font-size:24px;color:#2a0714;
-    background:#ffb937;box-shadow:0 6px 0 #9a5a10;cursor:pointer;transition:transform .12s;transform:rotate(-1deg)}
-  #playBtn:active{transform:translateY(3px) scale(.98) rotate(-1deg)}
+  .seg.on{background:#d91e36;border-color:#f5e9d0;color:#fff;box-shadow:3px 3px 0 rgba(0,0,0,.5)}
+  #playBtn{margin:22px 0 calc(26px + env(safe-area-inset-bottom));padding:18px 58px;font-size:24px;color:#2a0714;
+    background:#ffb937;border:3px solid #2a0714;border-radius:235px 22px 215px 24px/24px 215px 20px 235px;box-shadow:5px 6px 0 rgba(0,0,0,.55);cursor:pointer;transition:transform .12s;transform:rotate(-1.3deg)}
+  #playBtn:active{transform:translateY(4px) translateX(2px) scale(.98) rotate(-1.3deg);box-shadow:1px 2px 0 rgba(0,0,0,.55)}
   #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
     font-size:min(34vw,210px);color:var(--gold);text-shadow:0 0 30px rgba(255,80,160,.95),0 8px 0 #7a1030;opacity:0}
   #count.pop{animation:cpop .62s ease-out}
   @keyframes cpop{0%{opacity:0;transform:scale(1.7)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
   #overCard{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,130%);width:min(86vw,360px);
-    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:13px;padding:18px 18px 16px;text-align:center;
+    background:var(--ink);border:2px solid rgba(245,233,208,.3);border-radius:17px 8px 15px 9px/9px 16px 8px 18px;padding:18px 18px 16px;text-align:center;
     pointer-events:auto;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
   #overCard.show{transform:translate(-50%,0) rotate(-.6deg)}
   #ovTime{font-size:42px;color:var(--gold);line-height:1}
   #ovLbl{font-size:12px;letter-spacing:.06em;opacity:.75;margin:3px 0 12px}
-  #againBtn{display:block;width:100%;padding:15px 0;border-radius:11px;font-size:19px;color:#2a0714;
-    background:#ffb937;box-shadow:0 4px 0 #9a5a10;cursor:pointer;transition:transform .12s}
-  #againBtn:active{transform:translateY(2px)}
+  #againBtn{display:block;width:100%;padding:14px 0;font-size:19px;color:#2a0714;
+    background:#ffb937;border:3px solid #2a0714;border-radius:160px 14px 180px 16px/16px 170px 13px 185px;box-shadow:4px 5px 0 rgba(0,0,0,.5);cursor:pointer;transition:transform .12s;transform:rotate(.5deg)}
+  #againBtn:active{transform:translateY(3px) translateX(2px) rotate(.5deg);box-shadow:1px 2px 0 rgba(0,0,0,.5)}
   #sheet{position:absolute;left:50%;bottom:0;transform:translate(-50%,105%);width:min(92vw,400px);
-    background:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;
+    background:var(--ink);border:2px solid rgba(245,233,208,.3);border-radius:18px 9px 0 0/12px 16px 0 0;
     padding:18px 18px calc(20px + env(safe-area-inset-bottom));pointer-events:auto;transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
   #sheet.show{transform:translate(-50%,0)}
   .shLbl{font-size:11.5px;letter-spacing:.06em;opacity:.7;margin:10px 0 6px}
   #sheetClose{position:absolute;top:10px;right:14px;font-size:22px;opacity:.7;cursor:pointer;padding:4px 8px}
   #buckBtn{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;
     display:none;align-items:center;justify-content:center;font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;
-    background:#ffb937;border:3px solid rgba(255,255,255,.4);
-    box-shadow:0 5px 0 #9a5a10;transition:transform .1s,border-color .2s}
-  #buckBtn:active{transform:scale(.92) translateY(3px)}
+    background:#ffb937;border:3.5px solid #2a0714;border-radius:52% 48% 50% 50%/49% 53% 47% 51%;
+    box-shadow:4px 5px 0 rgba(0,0,0,.5);transition:transform .1s,border-color .2s;transform:rotate(-2deg)}
+  #buckBtn:active{transform:scale(.92) translateY(3px) rotate(-2deg)}
   #buckBtn.hot{animation:bpulse .5s infinite alternate;border-color:#7dff9a}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
   @keyframes bpulse{from{box-shadow:0 5px 0 #9a5a10,0 0 14px rgba(125,255,154,.5)}to{box-shadow:0 5px 0 #9a5a10,0 0 34px rgba(125,255,154,.95)}}
