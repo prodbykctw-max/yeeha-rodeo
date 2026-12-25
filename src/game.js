@@ -103,6 +103,13 @@ const css = document.createElement('style'); css.textContent = `
   #cueA{display:none;width:.82em;height:.82em;margin-right:.16em;vertical-align:-.08em;filter:drop-shadow(0 0 10px rgba(255,90,160,.8))}
   #cue.dU #cueA,#cue.dD #cueA,#cue.dL #cueA,#cue.dR #cueA{display:inline-block}
   #cue.dU #cueA{transform:rotate(180deg)}#cue.dL #cueA{transform:rotate(90deg)}#cue.dR #cueA{transform:rotate(-90deg)}
+  .pressed{transition:transform .06s ease-out,box-shadow .06s ease-out !important}
+  #playBtn.pressed{transform:translateY(4px) translateX(2px) scale(.96) rotate(-1.3deg);box-shadow:1px 2px 0 rgba(0,0,0,.55),0 0 28px rgba(255,185,55,.6)}
+  #againBtn.pressed{transform:translateY(3px) translateX(2px) scale(.97) rotate(.5deg);box-shadow:1px 2px 0 rgba(0,0,0,.5),0 0 22px rgba(255,185,55,.5)}
+  #buckBtn.pressed{transform:scale(.88) translateY(3px) rotate(-2deg);box-shadow:1px 2px 0 rgba(0,0,0,.5),0 0 32px rgba(255,185,55,.65)}
+  .seg.pressed{transform:scale(.93) translateY(2px);box-shadow:1px 1px 0 rgba(0,0,0,.4)}
+  #gearBtn.pressed,#sheetClose.pressed{transform:scale(.86) rotate(2deg)}
+  .springback{transition:transform .4s cubic-bezier(.3,1.9,.45,1),box-shadow .32s ease-out !important}
   @media (max-height:520px){
     #logo{font-size:44px}
     #tag{font-size:9px;margin:4px 14px 8px}
@@ -280,6 +287,27 @@ function sBurst(dur, freq, gain, type) {
   const gn = AC.createGain(); gn.gain.setValueAtTime(gain, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + dur);
   s.connect(f); f.connect(gn); gn.connect(master); s.start();
 }
+function sClick(heavy) { if (!AC) return; const t0 = AC.currentTime;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(heavy ? 118 : 165, t0); o.frequency.exponentialRampToValueAtTime(heavy ? 52 : 78, t0 + .09);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(heavy ? .32 : .2, t0 + .004); g.gain.exponentialRampToValueAtTime(.0008, t0 + .15);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + .17);
+  const n = AC.createBufferSource(), len = Math.round(AC.sampleRate * .012), b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  n.buffer = b; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600; const g2 = AC.createGain(); g2.gain.value = heavy ? .07 : .05;
+  n.connect(hp); hp.connect(g2); g2.connect(master); n.start(t0); }
+let hapEl = null;
+function haptic() {
+  try { if (navigator.vibrate) { navigator.vibrate(12); return; } } catch (e) {}
+  try { if (!hapEl) { hapEl = document.createElement('label'); hapEl.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); hapEl.appendChild(i); document.body.appendChild(hapEl); }
+    hapEl.click(); } catch (e) {} }
+const PRESS_SEL = '#playBtn,#againBtn,#buckBtn,.seg,#gearBtn,#sheetClose';
+document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest(PRESS_SEL); if (!el) return;
+  initAudio(); el.classList.remove('springback'); el.classList.add('pressed');
+  sClick(el.id === 'buckBtn' || el.id === 'playBtn' || el.id === 'againBtn'); haptic(); }, true);
+const pressRelease = () => { document.querySelectorAll('.pressed').forEach(el => { el.classList.remove('pressed'); el.classList.add('springback'); setTimeout(() => el.classList.remove('springback'), 440); }); };
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, pressRelease, true));
 function sThud(big) { if (!AC) return; sBurst(.1, 140, big ? .28 : .12); const t0 = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
   o.frequency.setValueAtTime(big ? 85 : 70, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + .12);
   gn.gain.setValueAtTime(big ? .26 : .13, t0); gn.gain.exponentialRampToValueAtTime(.001, t0 + .14);
