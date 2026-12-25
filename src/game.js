@@ -24,7 +24,8 @@ const pm = new THREE.PMREMGenerator(renderer);
 const css = document.createElement('style'); css.textContent = `
   @font-face{font-family:'Marker';src:url(data:font/woff2;base64,MARKER_B64) format('woff2');font-display:swap}
   :root{--gold:#ffd24a;--pink:#ff2a6a;--ink:rgba(13,9,17,.9)}
-  html,body{margin:0;overflow:hidden;background:#000;font-family:'Marker','Segoe UI',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+  canvas,#hud,#hud *{touch-action:none;-webkit-touch-callout:none}
+  html,body{margin:0;overflow:hidden;background:#000;overscroll-behavior:none;font-family:'Marker','Segoe UI',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
   .disp{font-family:'Marker','Arial Black',sans-serif;font-weight:400;letter-spacing:.03em}
   .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.06em;font-size:14px}
@@ -331,27 +332,27 @@ function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); keys[e.key] = 1; if (e.key === ' ' && ui === 'play' && !S.over && mode === 'bull') doBuck(); });
 addEventListener('keyup', e => { keys[e.key] = 0; });
-let touchO = null, touchT = 0, touchId = null, latchUntil = 0, lastM = null;
-const DRAG_FULL = 46;                      // px of finger travel for full lean (was 70)
+let touchO = null, touchT = 0, touchId = null, latchUntil = 0, lastM = null, latchMove = null;
+const DRAG_FULL = 46, DEAD = 6;            // px for full lean; small wobble at touch-down is ignored
+const axis = d => { const a = Math.abs(d) - DEAD; return a <= 0 ? 0 : Math.sign(d) * Math.min(1, a / (DRAG_FULL - DEAD)); };
 function endTouch(e) { if (touchId === null || (e && e.pointerId !== touchId)) return;
-  const up = e && e.type === 'pointerup';
-  if (up && touchO) {
-    const dx = e.clientX - touchO[0], dy = e.clientY - touchO[1], dist = Math.hypot(dx, dy), dtT = performance.now() - touchT;
-    if (mode === 'bull' && !S.over && dtT < 220 && dist < 14) doBuck();
-    else if (dist > 18 && dtT < 420) {     // quick swipe: hold that lean for a beat instead of dropping it on release
+  const p = (e && e.type === 'pointerup') ? [e.clientX, e.clientY] : lastM;     // iOS cancels: use where the finger last was
+  if (p && touchO) {
+    const dx = p[0] - touchO[0], dy = p[1] - touchO[1], dist = Math.hypot(dx, dy), dtT = performance.now() - touchT;
+    if (mode === 'bull' && !S.over && e && e.type === 'pointerup' && dtT < 220 && dist < 14) doBuck();
+    else if (dist > 16 && dtT < 900) {     // swipe: hold that lean for a beat instead of dropping it on release
       if (mode === 'ride') { if (Math.abs(dx) > Math.abs(dy)) { tgt.z = Math.sign(dx); tgt.x = 0; } else { tgt.x = Math.sign(dy); tgt.z = 0; } }
-      latchUntil = performance.now() + 480; } }
+      latchUntil = performance.now() + 520; latchMove = S.move || null; } }   // a swipe answering a move holds until that move resolves
   touchO = null; touchId = null; lastM = null;
   if (performance.now() >= latchUntil) { tgt.x = tgt.z = 0; } }
 addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return; if (ui !== 'play' || S.over || paused) return;
-  if (touchId !== null) return;            // one finger drives; a second touch can't hijack it
-  touchId = e.pointerId; touchO = [e.clientX, e.clientY]; touchT = performance.now(); latchUntil = 0;
-  try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {} });
-addEventListener('pointermove', e => { if (!touchO || e.pointerId !== touchId) return;
-  tgt.z = Math.max(-1, Math.min(1, (e.clientX - touchO[0]) / DRAG_FULL)); tgt.x = Math.max(-1, Math.min(1, (e.clientY - touchO[1]) / DRAG_FULL)); });
+  if (touchId !== null && !e.isPrimary) return;   // a 2nd finger can't hijack; a fresh first finger always takes over
+  touchId = e.pointerId; touchO = [e.clientX, e.clientY]; lastM = [e.clientX, e.clientY]; touchT = performance.now(); latchUntil = 0; latchMove = null; });
+addEventListener('pointermove', e => { if (!touchO || e.pointerId !== touchId) return; lastM = [e.clientX, e.clientY];
+  tgt.z = axis(e.clientX - touchO[0]); tgt.x = axis(e.clientY - touchO[1]); });
 addEventListener('pointerup', endTouch);
 addEventListener('pointercancel', endTouch);
-addEventListener('lostpointercapture', endTouch);
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#sheet')) e.preventDefault(); }, { passive: false });
 function restart() { buildWorld(); }
 let paused = false;
 function setUi(u) {
@@ -422,7 +423,8 @@ function doBuck() {
 }
 function step(dt) {
   if (S.over) return; S.t += dt;
-  const latched = performance.now() < latchUntil;
+  const latched = (latchMove && S.move === latchMove) || performance.now() < latchUntil;
+  if (latchMove && S.move !== latchMove) latchMove = null;
   if (!touchO && !latched) { tgt.x = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0); tgt.z = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); }
   if (window.__auto) { if (mode === 'ride' && S.move) { tgt.x = S.move.mf; tgt.z = -S.move.mx; } else if (mode === 'ride') { tgt.x = tgt.z = 0; } else { tgt.x = Math.max(-1, Math.min(1, S.pitch / .5)); tgt.z = Math.max(-1, Math.min(1, S.roll / .4)); } }
   lean.x += (tgt.x - lean.x) * Math.min(1, dt * 17); lean.z += (tgt.z - lean.z) * Math.min(1, dt * 17);
