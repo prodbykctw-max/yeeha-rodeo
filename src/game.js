@@ -331,10 +331,27 @@ function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); keys[e.key] = 1; if (e.key === ' ' && ui === 'play' && !S.over && mode === 'bull') doBuck(); });
 addEventListener('keyup', e => { keys[e.key] = 0; });
-let touchO = null, touchT = 0;
-addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return; if (ui !== 'play' || S.over || paused) return; touchO = [e.clientX, e.clientY]; touchT = performance.now(); });
-addEventListener('pointermove', e => { if (touchO) { tgt.z = Math.max(-1, Math.min(1, (e.clientX - touchO[0]) / 70)); tgt.x = Math.max(-1, Math.min(1, (e.clientY - touchO[1]) / 70)); } });
-addEventListener('pointerup', e => { if (touchO && mode === 'bull' && !S.over && performance.now() - touchT < 220 && Math.hypot(e.clientX - touchO[0], e.clientY - touchO[1]) < 14) doBuck(); touchO = null; tgt.x = tgt.z = 0; });
+let touchO = null, touchT = 0, touchId = null, latchUntil = 0, lastM = null;
+const DRAG_FULL = 46;                      // px of finger travel for full lean (was 70)
+function endTouch(e) { if (touchId === null || (e && e.pointerId !== touchId)) return;
+  const up = e && e.type === 'pointerup';
+  if (up && touchO) {
+    const dx = e.clientX - touchO[0], dy = e.clientY - touchO[1], dist = Math.hypot(dx, dy), dtT = performance.now() - touchT;
+    if (mode === 'bull' && !S.over && dtT < 220 && dist < 14) doBuck();
+    else if (dist > 18 && dtT < 420) {     // quick swipe: hold that lean for a beat instead of dropping it on release
+      if (mode === 'ride') { if (Math.abs(dx) > Math.abs(dy)) { tgt.z = Math.sign(dx); tgt.x = 0; } else { tgt.x = Math.sign(dy); tgt.z = 0; } }
+      latchUntil = performance.now() + 480; } }
+  touchO = null; touchId = null; lastM = null;
+  if (performance.now() >= latchUntil) { tgt.x = tgt.z = 0; } }
+addEventListener('pointerdown', e => { initAudio(); if (e.target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return; if (ui !== 'play' || S.over || paused) return;
+  if (touchId !== null) return;            // one finger drives; a second touch can't hijack it
+  touchId = e.pointerId; touchO = [e.clientX, e.clientY]; touchT = performance.now(); latchUntil = 0;
+  try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {} });
+addEventListener('pointermove', e => { if (!touchO || e.pointerId !== touchId) return;
+  tgt.z = Math.max(-1, Math.min(1, (e.clientX - touchO[0]) / DRAG_FULL)); tgt.x = Math.max(-1, Math.min(1, (e.clientY - touchO[1]) / DRAG_FULL)); });
+addEventListener('pointerup', endTouch);
+addEventListener('pointercancel', endTouch);
+addEventListener('lostpointercapture', endTouch);
 function restart() { buildWorld(); }
 let paused = false;
 function setUi(u) {
@@ -405,9 +422,10 @@ function doBuck() {
 }
 function step(dt) {
   if (S.over) return; S.t += dt;
-  if (!touchO) { tgt.x = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0); tgt.z = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); }
+  const latched = performance.now() < latchUntil;
+  if (!touchO && !latched) { tgt.x = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0); tgt.z = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); }
   if (window.__auto) { if (mode === 'ride' && S.move) { tgt.x = S.move.mf; tgt.z = -S.move.mx; } else if (mode === 'ride') { tgt.x = tgt.z = 0; } else { tgt.x = Math.max(-1, Math.min(1, S.pitch / .5)); tgt.z = Math.max(-1, Math.min(1, S.roll / .4)); } }
-  lean.x += (tgt.x - lean.x) * Math.min(1, dt * 10); lean.z += (tgt.z - lean.z) * Math.min(1, dt * 10);
+  lean.x += (tgt.x - lean.x) * Math.min(1, dt * 17); lean.z += (tgt.z - lean.z) * Math.min(1, dt * 17);
   const T = S.t; let pitch, roll, I;
   if (mode === 'bull') {
     S.cool = Math.max(0, S.cool - dt); S.stam = Math.min(1, S.stam + dt * .16); I = .55;
@@ -594,6 +612,7 @@ Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || 
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
+window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });
 window.__state = () => ({ t: +S.t.toFixed(2), gear: S.gear, grip: +S.grip.toFixed(3), herGrip: +S.herGrip.toFixed(3), stam: +S.stam.toFixed(2), ride: +S.ride.toFixed(2), bal: +Math.hypot(S.bx, S.bf).toFixed(3), over: S.over, stage: stageName, look, mode });
 window.__buck = doBuck;
 window.__pitch = () => S.pitch;
