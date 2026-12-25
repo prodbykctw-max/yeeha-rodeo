@@ -74,9 +74,9 @@ def bull_color(v, n, tag, ao, names, head=False, pivot=(0, 0, 0)):
     col = hide(w, n, tag, ao, names)
     nm = np.array([names[t] for t in tag])
     if head:
-        blaze = (np.abs(w[:, 0]) < .030 + .012 * np.sin(w[:, 2] * 16)) & (w[:, 2] > 1.52) & (w[:, 1] > 1.45) & (nm == 'hide')
+        blaze = (np.abs(w[:, 0]) < .030 + .012 * np.sin(w[:, 2] * 16)) & (w[:, 2] > 1.40) & (w[:, 1] > 1.50) & (w[:, 1] - 1.78 > -(w[:, 2] - 1.40) * 1.05 - .05) & (nm == 'hide')
         col[blaze] = A((228, 224, 220)) * .96
-        col[(nm == 'hide') & (w[:, 2] > 1.86)] = A((40, 34, 38))                             # soft dark muzzle
+        col[(nm == 'hide') & (w[:, 1] - 1.45 < (w[:, 2] - 1.70) * 1.6) & (w[:, 2] > 1.66)] = A((40, 34, 38))                             # soft dark muzzle
     col[nm == 'hoof'] = A((26, 22, 24)); col[nm == 'hair'] = A((13, 11, 15)); col[nm == 'mane'] = A((13, 11, 15)); col[nm == 'ear'] = A((34, 30, 34))
     return np.clip(col * ao[:, None], 0, 255)
 def Hm(name, pivot): return lambda v, n, tag, ao: bull_color(v, n, tag, ao, NAMES[name], head=(name == 'head'))
@@ -98,20 +98,23 @@ body_c = mk('body', [
     ('mane', lambda P, Q: ell(Q, (0, 1.58, .78), (.05, .14, .22)))])
 HP = (0, 1.62, 1.30)
 head_c = mk('head', [
-    ('hide', lambda P, Q: ell(Q, (0, 1.735, 1.46), (.102, .132, .195))),                        # skull (narrower, more equine)
-    ('hide', lambda P, Q: ell(Q, (0, 1.80, 1.50), (.088, .058, .115))),                         # flat forehead plate
-    ('hide', lambda P, Q: cap(Q, (0, 1.70, 1.55), (0, 1.455, 2.00), .078, .047)),               # long tapering muzzle
-    ('hide', lambda P, Q: cap(Q, (0, 1.74, 1.50), (0, 1.52, 1.93), .040, .026)),                # nasal bone ridge down the face
-    ('hide', lambda P, Q: ell(Q, (0, 1.47, 1.985), (.052, .046, .05))),                         # nose/chin tip
-    ('hide', lambda P, Q: ell(Q, (.088, 1.585, 1.52), (.05, .092, .135))),                      # cheek R
-    ('hide', lambda P, Q: ell(Q, (-.088, 1.585, 1.52), (.05, .092, .135))),                     # cheek L
-    ('hide', lambda P, Q: ell(Q, (0, 1.50, 1.50), (.098, .078, .155))),                         # jaw/jowl
-    ('hide', lambda P, Q: ell(Q, (.096, 1.755, 1.50), (.042, .038, .062))),                     # eye ridge R
-    ('hide', lambda P, Q: ell(Q, (-.096, 1.755, 1.50), (.042, .038, .062))),                    # eye ridge L
-    ('ear', lambda P, Q: cap(Q, (.072, 1.85, 1.40), (.105, 2.00, 1.47), .036, .010)),           # pricked ear R
-    ('ear', lambda P, Q: cap(Q, (-.072, 1.85, 1.40), (-.105, 2.00, 1.47), .036, .010)),         # pricked ear L
-    ('mane', lambda P, Q: ell(Q, (0, 1.85, 1.40), (.05, .07, .08)))])                           # forelock
-nostrils = [lambda P, Q: sph(Q, (.038, 1.485, 1.985), .016), lambda P, Q: sph(Q, (-.038, 1.485, 1.985), .016)]
+    # Real horse head: long wedge held ~45 deg down, deep flat cheeks at the back, big soft muzzle at the end.
+    ('hide', lambda P, Q: cap(Q, (0, 1.69, 1.24), (0, 1.75, 1.39), .122, .095)),                # throat/poll fill: flows out of the neck, no seam
+    ('hide', lambda P, Q: cap(Q, (0, 1.78, 1.40), (0, 1.47, 1.74), .072, .058)),                # face: straight line from forehead to nose
+    ('hide', lambda P, Q: ell(Q, (0, 1.79, 1.41), (.092, .055, .085))),                         # broad flat forehead between the eyes
+    ('hide', lambda P, Q: ell(Q, (.068, 1.64, 1.42), (.042, .112, .118))),                      # flat round cheek R
+    ('hide', lambda P, Q: ell(Q, (-.068, 1.64, 1.42), (.042, .112, .118))),                     # flat round cheek L
+    ('hide', lambda P, Q: cap(Q, (0, 1.58, 1.40), (0, 1.43, 1.64), .070, .048)),                # lower jaw line
+    ('hide', lambda P, Q: ell(Q, (0, 1.45, 1.765), (.072, .068, .078))),                        # big soft muzzle
+    ('hide', lambda P, Q: ell(Q, (0, 1.395, 1.745), (.056, .036, .060))),                       # upper lip
+    ('hide', lambda P, Q: ell(Q, (0, 1.36, 1.70), (.042, .030, .048))),                         # chin / lower lip
+    ('hide', lambda P, Q: ell(Q, (.082, 1.735, 1.46), (.026, .030, .040))),                     # eye socket ridge R
+    ('hide', lambda P, Q: ell(Q, (-.082, 1.735, 1.46), (.026, .030, .040))),                    # eye socket ridge L
+    ('ear', lambda P, Q: cap(Q, (.052, 1.835, 1.355), (.068, 1.975, 1.375), .030, .007)),       # pricked ear R
+    ('ear', lambda P, Q: cap(Q, (-.052, 1.835, 1.355), (-.068, 1.975, 1.375), .030, .007)),     # pricked ear L
+    ('mane', lambda P, Q: ell(Q, (0, 1.83, 1.43), (.045, .04, .075)))])                         # forelock over the forehead
+nostrils = [lambda P, Q: sph(Q, (.040, 1.462, 1.836), .019), lambda P, Q: sph(Q, (-.040, 1.462, 1.836), .019),
+            lambda P, Q: cap(Q, (-.05, 1.378, 1.79), (.05, 1.378, 1.79), .006)]                    # nostrils + mouth line
 def leg_c(front, upper):
     if front:
         if upper: return [('hide', lambda P, Q: smin(cap(Q, (.25, .94, .58), (.245, .52, .62), .092, .06), sph(Q, (.245, .51, .625), .055), .025))]

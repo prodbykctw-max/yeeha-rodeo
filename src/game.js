@@ -353,7 +353,7 @@ let touchO = null, touchT = 0, touchId = null, latchUntil = 0, lastM = null, lat
 const DRAG_FULL = 46, DEAD = 6;            // px for full lean; small wobble at touch-down is ignored
 const HAS_TOUCH = 'ontouchstart' in window, DBG = q.get('debug') === '1';
 const axis = d => { const a = Math.abs(d) - DEAD; return a <= 0 ? 0 : Math.sign(d) * Math.min(1, a / (DRAG_FULL - DEAD)); };
-const IN = { start: 0, move: 0, end: 0, cancel: 0, taken: 0, lost: 0 };   // what the game actually received
+const IN = { start: 0, move: 0, end: 0, cancel: 0, taken: 0, lost: 0, ui: 0, held: 0 };   // what the game actually received
 // ---- swipe trail: draws every finger movement the game receives ----
 const trailC = document.createElement('canvas'); trailC.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
 document.body.insertBefore(trailC, hud); const tctx = trailC.getContext('2d'); let trail = [], flashes = [];
@@ -368,8 +368,8 @@ function drawTrail() { const now = performance.now(); tctx.clearRect(0, 0, inner
   for (const f of flashes) { const k = 1 - (now - f.t) / 560; tctx.save(); tctx.translate(f.x, f.y); tctx.rotate(f.a); tctx.globalAlpha = k; tctx.shadowBlur = 16; tctx.shadowColor = '#7dff9a';
     tctx.strokeStyle = '#7dff9a'; tctx.lineWidth = 6; tctx.beginPath(); tctx.moveTo(-14, -20 - 10 * (1 - k)); tctx.lineTo(6, 0); tctx.lineTo(-14, 20 + 10 * (1 - k)); tctx.stroke(); tctx.restore(); }
   tctx.shadowBlur = 0;
-  if (DBG) { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 168, 104); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
-    ['down ' + IN.start, 'moves ' + IN.move, 'lifts ' + IN.end, 'cancels ' + IN.cancel, 'swipes taken ' + IN.taken, 'swipes lost ' + IN.lost].forEach((s, i) => tctx.fillText(s, 16, innerHeight * .62 + 18 + i * 16)); } }
+  if (DBG) { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 190, 136); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
+    ['down ' + IN.start, 'moves ' + IN.move, 'lifts ' + IN.end, 'cancels ' + IN.cancel, 'swipes taken ' + IN.taken, 'swipes lost ' + IN.lost, 'held drags ' + IN.held, 'button taps ' + IN.ui].forEach((s, i) => tctx.fillText(s, 16, innerHeight * .62 + 18 + i * 16)); } }
 let strokeN = 0;
 function beginInput(id, x, y, target) { if (target && target.closest && target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return false; if (ui !== 'play' || S.over || paused) return false;
   touchId = id; touchO = [x, y]; lastM = [x, y]; touchT = performance.now(); latchUntil = 0; latchMove = null; strokeN++; trail.push({ x, y, t: touchT, s: strokeN }); return true; }
@@ -382,13 +382,13 @@ function endInput(x, y, up) {
       if (mode === 'ride') { if (Math.abs(dx) > Math.abs(dy)) { tgt.z = Math.sign(dx); tgt.x = 0; } else { tgt.x = Math.sign(dy); tgt.z = 0; } }
       latchUntil = performance.now() + 520; latchMove = S.move || null; IN.taken++;
       flashes.push({ x, y, t: performance.now(), a: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : Math.PI) : (dy > 0 ? Math.PI / 2 : -Math.PI / 2) });
-    } else if (dist <= 16 && !(mode === 'bull' && up)) IN.lost++; }
+    } else if (dist <= 16 && !(mode === 'bull' && up)) IN.lost++; else if (dist > 16) IN.held++; }
   touchO = null; touchId = null; lastM = null;
   if (performance.now() >= latchUntil) { tgt.x = tgt.z = 0; } }
 if (HAS_TOUCH) {   // iPhone: raw touch events still carry the finger's position even when the browser cancels the touch
   addEventListener('touchstart', e => { initAudio(); IN.start++;
     if (touchId !== null && ![...e.touches].some(t => t.identifier === touchId)) { touchO = null; touchId = null; }   // stale finger: let the new one drive
-    if (touchId !== null) return; const t = e.changedTouches[0]; if (t) beginInput(t.identifier, t.clientX, t.clientY, e.target); }, { passive: true });
+    if (touchId !== null) return; const t = e.changedTouches[0]; if (t && !beginInput(t.identifier, t.clientX, t.clientY, e.target)) IN.ui++; }, { passive: true });
   addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === touchId) { IN.move++; moveInput(t.clientX, t.clientY); }
     if (!e.target.closest || !e.target.closest('#sheet')) e.preventDefault(); }, { passive: false });
   addEventListener('touchend', e => { IN.end++; for (const t of e.changedTouches) if (t.identifier === touchId) endInput(t.clientX, t.clientY, true); });
@@ -656,9 +656,9 @@ function frame() {
   drawTrail();
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); });
+addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); });
 Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warmOther(); }, 1500); });
-window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); post.comp.render(); };
+window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });

@@ -47,7 +47,7 @@ export function buildBull(look) {
   body.add(meshFor('body', look));
   const head = meshFor('head', look); body.add(head);
   const dark = new THREE.MeshPhysicalMaterial({ color: 0x050405, roughness: .08, clearcoat: 1 });
-  for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.024, 20, 14), dark); eye.position.set(.102 * s, .135, .185); head.add(eye); }
+  for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.024, 20, 14), dark); eye.position.set(.104 * s, .116, .163); head.add(eye); }
   const legs = {};
   for (const k of ['f', 'h']) for (const s of ['L', 'R']) {
     const up = meshFor(k + 'u' + s, look); body.add(up); const lo = meshFor(k + 'l' + s, look); lo.position.set(...sub(META[k + 'l' + s].pivot, META[k + 'u' + s].pivot)); up.add(lo);
