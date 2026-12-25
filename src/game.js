@@ -7,6 +7,7 @@ import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
 import { LOGO } from './brand.js';
+import { LOOP_M4A, BITE_M4A, LOOP_PRE, LOOP_LEN, HIT_DELTA } from './laya_audio.js';
 
 const q = new URLSearchParams(location.search);
 let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride';
@@ -234,7 +235,10 @@ function banner(big, small) { $('banner').textContent = big; $('banner').classLi
 
 // ---------- sound ----------
 let AC = null, master = null, crowdG = null, sndOn = true, musicG = null, musicT0 = 0;
-const BPM = 140;
+const BPM = 125, MUSIC_VOL = .42;   // Yeeha: 4 bars = 15.36s = 32 beats at 125
+let biteBuf = null;
+function sBite() { if (!AC || !biteBuf) return; window.__bitePlays = (window.__bitePlays || 0) + 1; const t = AC.currentTime + .03, s = AC.createBufferSource(), g = AC.createGain(); s.buffer = biteBuf; g.gain.value = 1; s.connect(g); g.connect(master); s.start(t);
+  if (musicG) { musicG.gain.cancelScheduledValues(AC.currentTime); musicG.gain.setTargetAtTime(.12, AC.currentTime, .05); musicG.gain.setTargetAtTime(MUSIC_VOL, t + biteBuf.duration, .35); } }
 function musicBeat() { return AC ? (AC.currentTime - musicT0) * (BPM / 60) : performance.now() / 1000 * (BPM / 60); }
 // original yeehaw-trap loop, synthesized from scratch (no samples, no copyrighted audio)
 function renderMusic(ctx) {
@@ -277,7 +281,19 @@ function initAudio() {
   const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 420; bp.Q.value = .3;
   crowdG = AC.createGain(); crowdG.gain.value = .028;
   src.connect(bp); bp.connect(crowdG); crowdG.connect(master); src.start();
-  try { const mb = renderMusic(AC); musicG = AC.createGain(); musicG.gain.value = .15; const ms = AC.createBufferSource(); ms.buffer = mb; ms.loop = true; ms.connect(musicG); musicG.connect(master); ms.start(); musicT0 = AC.currentTime; const md = mb.getChannelData(0); let sq = 0, np = 0; for (let i = 0; i < md.length; i += 97) { sq += md[i] * md[i]; np++; } window.__music = { dur: +mb.duration.toFixed(2), rms: +Math.sqrt(sq / np).toFixed(4) }; } catch (e) { window.__music = { err: String(e) }; }
+  musicG = AC.createGain(); musicG.gain.value = MUSIC_VOL; musicG.connect(master);
+  const b64buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const synthFallback = () => { try { const mb = renderMusic(AC); const ms = AC.createBufferSource(); ms.buffer = mb; ms.loop = true; ms.connect(musicG); ms.start(); musicT0 = AC.currentTime; window.__music = { src: 'synth' }; } catch (e) { window.__music = { err: String(e) }; } };
+  AC.decodeAudioData(b64buf(LOOP_M4A)).then(buf => {
+    // anchor on the downbeat hit right after "biscuit" (decoders differ on AAC lead-in), then loop exactly 4 bars
+    const d = buf.getChannelData(0), sr = buf.sampleRate; let pk = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+    let hit = -1; for (let i = Math.round(.25 * sr), e = Math.min(d.length, Math.round(.75 * sr)); i < e; i++) if (Math.abs(d[i]) > pk * .5) { hit = i; break; }
+    const ls = hit >= 0 ? hit / sr - HIT_DELTA : LOOP_PRE, le = ls + LOOP_LEN;
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = ls; src.loopEnd = le; src.connect(musicG);
+    const t0 = AC.currentTime + .05; src.start(t0, ls); musicT0 = t0;
+    window.__music = { src: 'yeeha', loopStart: +ls.toFixed(4), loopEnd: +le.toFixed(4), dur: +buf.duration.toFixed(3), sr };
+  }).catch(synthFallback);
+  AC.decodeAudioData(b64buf(BITE_M4A)).then(b => { biteBuf = b; window.__biteDur = +b.duration.toFixed(3); }).catch(() => {});
 }
 function sBurst(dur, freq, gain, type) {
   if (!AC) return; const t0 = AC.currentTime;
@@ -525,7 +541,7 @@ function step(dt) {
   puffStep(dt); updHud();
 }
 function throwRider() {
-  S.over = true; S.hype = 1.3; sSting(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
+  S.over = true; S.hype = 1.3; sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);
   banner('YEEHA!', 'THREW HER IN ' + S.ride.toFixed(1) + 's'); showOver(S.ride);
 }
@@ -541,7 +557,7 @@ function showOver(t) {
   setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1300);
 }
 function fall() {
-  S.over = true; S.fell = true; S.hype = 1.3; sCheer(.5); S.best = Math.max(S.best, S.ride); $('cue').className = '';
+  S.over = true; S.fell = true; S.hype = 1.3; sCheer(.5); sBite(); S.best = Math.max(S.best, S.ride); $('cue').className = '';
   detachRider(0);
   banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED. ' + S.ride.toFixed(1) + 's' : ''); showOver(S.ride);
 }
