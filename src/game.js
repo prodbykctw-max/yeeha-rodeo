@@ -65,7 +65,15 @@ const css = document.createElement('style'); css.textContent = `
   .ov.show{opacity:1;pointer-events:auto}
   #logo{font-size:min(19vw,118px);color:var(--gold);line-height:.95;text-align:center;transform:rotate(-2deg);
     text-shadow:0 0 14px rgba(255,210,74,.5),0 0 44px rgba(255,42,106,.75),0 6px 0 #6a0e2c}
-  #tag{font-size:12px;letter-spacing:.05em;color:#ffb7cd;margin:9px 14px 19px;text-align:center;transform:rotate(-.6deg)}
+  #pickZone{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:118px;margin:22px 0 calc(26px + env(safe-area-inset-bottom))}
+  #pickZone #playBtn{margin:0}
+  #menu .segRow.pick{display:none;gap:min(14px,3vw);margin:0;max-width:96vw}
+  #menu .segRow.pick.cur{display:flex;animation:pickIn .26s cubic-bezier(.3,1.6,.5,1)}
+  #menu .segRow.pick .seg{padding:20px min(22px,3.6vw);font-size:min(19px,4.4vw);min-width:min(128px,38vw);white-space:nowrap;text-align:center;background:#1e1219;border:3px solid #f5e9d0;box-shadow:5px 6px 0 rgba(0,0,0,.55)}
+  #menu .segRow.pick .seg.on{background:#d91e36}
+  #menu .segRow.pick .seg:first-child{transform:rotate(-1.4deg)}
+  #menu .segRow.pick .seg:last-child{transform:rotate(1.1deg)}
+  @keyframes pickIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
   .segRow{display:flex;gap:8px;margin:5px 0;pointer-events:auto}
   .seg{padding:11px 17px;background:rgba(22,14,24,.85);border:2.5px solid rgba(245,233,208,.45);border-radius:14px 5px 12px 6px/6px 13px 5px 15px;
     font-size:13px;letter-spacing:.05em;color:#f0e6d8;cursor:pointer;transition:all .15s;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
@@ -115,7 +123,8 @@ const css = document.createElement('style'); css.textContent = `
   .springback{transition:transform .4s cubic-bezier(.3,1.9,.45,1),box-shadow .32s ease-out !important}
   @media (max-height:520px){
     #logo{font-size:44px}
-    #tag{font-size:9px;margin:4px 14px 8px}
+    #pickZone{min-height:70px;margin:10px 0 calc(12px + env(safe-area-inset-bottom))}
+    #menu .segRow.pick .seg{padding:12px 16px;font-size:15px;min-width:100px}
     #brandMark{height:40px !important}
     .seg{padding:7px 12px;font-size:11.5px}
     .segRow{margin:3px 0}
@@ -126,7 +135,7 @@ document.head.appendChild(css);
 const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="topbar"><div id="time" class="disp">0.0s</div><div id="gearChip" class="disp">GEAR 1</div></div>
   <div id="best" class="disp"></div>
-  <div id="gearBtn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 7.3c5-.6 10 .3 15.200-.2M4.100 12.400c5.300.3 10.400-.6 15.700 0M4.800 17.300c4.800-.5 9.600.3 14.500-.4"/></svg></div>
+  <div id="gearBtn">\u2630</div>
   <div id="cue" class="disp"><svg id="cueA" viewBox="0 0 24 24"><path d="M5 8 L12 16 L19 8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="cueT"></span></div><div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
   <div id="tip"></div>
   <div id="gripLbl" style="display:none"></div>
@@ -140,11 +149,12 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     <div style="flex:1"></div>
     <img id="brandMark" style="height:min(11vh,88px);filter:drop-shadow(0 0 18px rgba(255,30,50,.75))">
     <div id="logo" class="disp">YEEHA<br>RIDE</div>
-    <div id="tag">STAY ON FOR 8. OR BUCK HER OFF.</div>
-    <div class="segRow" data-k="mode"><div class="seg disp on" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
-    <div class="segRow" data-k="stage"><div class="seg disp on" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
-    <div class="segRow" data-k="look"><div class="seg disp on" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
-    <div id="playBtn" class="disp">TAP TO RIDE</div>
+    <div id="pickZone">
+      <div id="playBtn" class="disp">TAP TO RIDE</div>
+      <div class="segRow pick" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
+      <div class="segRow pick" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
+      <div class="segRow pick" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
+    </div>
   </div>
   <div id="overCard">
     <div id="ovTime" class="disp">0.0s</div><div id="ovLbl">THIS RIDE</div>
@@ -155,7 +165,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     </div>
   </div>
   <div id="sheet">
-    <div id="sheetClose"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.700 6.200c3.900 3.700 8 7.800 12.600 11.900M18.400 5.700c-4 4-8.100 8.200-12.300 12.700"/></svg></div>
+    <div id="sheetClose">\u2715</div>
     <div class="shLbl">MODE</div><div class="segRow" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
     <div class="shLbl">STAGE</div><div class="segRow" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
     <div class="shLbl">LOOK</div><div class="segRow" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
@@ -368,7 +378,7 @@ function drawTrail() { const now = performance.now(); tctx.clearRect(0, 0, inner
   for (const f of flashes) { const k = 1 - (now - f.t) / 560; tctx.save(); tctx.translate(f.x, f.y); tctx.rotate(f.a); tctx.globalAlpha = k; tctx.shadowBlur = 16; tctx.shadowColor = '#7dff9a';
     tctx.strokeStyle = '#7dff9a'; tctx.lineWidth = 6; tctx.beginPath(); tctx.moveTo(-14, -20 - 10 * (1 - k)); tctx.lineTo(6, 0); tctx.lineTo(-14, 20 + 10 * (1 - k)); tctx.stroke(); tctx.restore(); }
   tctx.shadowBlur = 0;
-  if (DBG) { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 190, 136); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
+  if (DBG && ui !== 'menu') { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 190, 136); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
     ['down ' + IN.start, 'moves ' + IN.move, 'lifts ' + IN.end, 'cancels ' + IN.cancel, 'swipes taken ' + IN.taken, 'swipes lost ' + IN.lost, 'held drags ' + IN.held, 'button taps ' + IN.ui].forEach((s, i) => tctx.fillText(s, 16, innerHeight * .62 + 18 + i * 16)); } }
 let strokeN = 0;
 function beginInput(id, x, y, target) { if (target && target.closest && target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return false; if (ui !== 'play' || S.over || paused) return false;
@@ -408,7 +418,8 @@ function setUi(u) {
   const inGame = (u === 'play' || u === 'count' || u === 'over');
   $('topbar').style.visibility = inGame ? 'visible' : 'hidden';
   $('tip').style.visibility = u === 'play' ? 'visible' : 'hidden';
-  $('best').textContent = S.best > 0 ? 'BEST ' + S.best.toFixed(1) + 's' : '';
+  $('best').textContent = S.best > 0 && u !== 'menu' ? 'BEST ' + S.best.toFixed(1) + 's' : '';
+  if (u === 'menu') showStep(0);
   $('puck').style.display = mode === 'ride' && u === 'play' ? 'block' : 'none';
   $('stamWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
   $('gripWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
@@ -422,8 +433,14 @@ function syncSegs() {
     row.querySelectorAll('.seg').forEach(s => { if (s.dataset.v) s.classList.toggle('on', s.dataset.v === cur); });
   });
 }
+const STEPS = ['mode', 'stage', 'look']; let menuStep = 0, picking = false;
+function showStep(n) { menuStep = n; picking = false; $('playBtn').style.display = n === 0 ? '' : 'none';
+  document.querySelectorAll('#menu .segRow.pick').forEach(r => { r.classList.toggle('cur', n > 0 && r.dataset.k === STEPS[n - 1]); r.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); }); }
 document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click', () => {
   initAudio(); const k = s.parentElement.dataset.k, v = s.dataset.v; if (!k || !v) return;
+  if (s.closest('#menu')) { if (picking || ui !== 'menu' || k !== STEPS[menuStep - 1]) return; picking = true; s.classList.add('on');
+    if (k === 'mode') mode = v; else if (k === 'stage') stageName = v; else look = v;
+    setTimeout(() => { if (menuStep < 3) showStep(menuStep + 1); else startRide(); }, 220); return; }
   if (k === 'mode' && v !== mode) { mode = v; buildWorld(); }
   else if (k === 'stage' && v !== stageName) { stageName = v; buildWorld(); }
   else if (k === 'look' && v !== look) { look = v; buildWorld(); }
@@ -443,7 +460,7 @@ function startRide() {
   };
   tick();
 }
-$('playBtn').addEventListener('click', startRide);
+$('playBtn').addEventListener('click', () => { initAudio(); showStep(1); });
 $('againBtn').addEventListener('click', startRide);
 $('ovMenu').addEventListener('click', () => { buildWorld(); setUi('menu'); });
 $('ovSwap').addEventListener('click', () => { stageName = stageName === 'club' ? 'rodeo' : 'club'; startRide(); });
