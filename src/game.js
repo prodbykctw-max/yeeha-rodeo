@@ -30,10 +30,10 @@ const css = document.createElement('style'); css.textContent = `
   html,body{margin:0;overflow:hidden;background:#000;overscroll-behavior:none;font-family:'Marker','Segoe UI',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
   .disp{font-family:'Marker','Arial Black',sans-serif;font-weight:400;letter-spacing:.03em}
-  .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.06em;font-size:14px}
+  .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.02em;font-size:14px}
   #topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
   #time{font-size:30px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.7)}
-  #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.08em;color:var(--gold);opacity:0;transition:opacity .3s}
+  #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.02em;color:var(--gold);opacity:0;transition:opacity .3s}
   #gearChip.show{opacity:.95}
   #best{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:12px;color:var(--gold)}
   #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:52% 48% 47% 53%/50% 54% 46% 50%;transform:rotate(2deg);
@@ -76,7 +76,7 @@ const css = document.createElement('style'); css.textContent = `
   @keyframes pickIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
   .segRow{display:flex;gap:8px;margin:5px 0;pointer-events:auto}
   .seg{padding:11px 17px;background:rgba(22,14,24,.85);border:2.5px solid rgba(245,233,208,.45);border-radius:14px 5px 12px 6px/6px 13px 5px 15px;
-    font-size:13px;letter-spacing:.05em;color:#f0e6d8;cursor:pointer;transition:all .15s;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
+    font-size:13px;letter-spacing:.02em;color:#f0e6d8;cursor:pointer;transition:all .15s;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
   .segRow .seg:first-child{transform:rotate(-.8deg)}
   .segRow .seg:last-child{transform:rotate(.7deg);border-radius:6px 13px 5px 14px/15px 6px 12px 5px}
   .seg:active{transform:scale(.95)}
@@ -93,7 +93,7 @@ const css = document.createElement('style'); css.textContent = `
     pointer-events:auto;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
   #overCard.show{transform:translate(-50%,0) rotate(-.6deg)}
   #ovTime{font-size:42px;color:var(--gold);line-height:1}
-  #ovLbl{font-size:12px;letter-spacing:.06em;opacity:.75;margin:3px 0 12px}
+  #ovLbl{font-size:12px;letter-spacing:.02em;opacity:.75;margin:3px 0 12px}
   #againBtn{display:block;width:100%;padding:14px 0;font-size:19px;color:#2a0714;
     background:#ffb937;border:3px solid #2a0714;border-radius:160px 14px 180px 16px/16px 170px 13px 185px;box-shadow:4px 5px 0 rgba(0,0,0,.5);cursor:pointer;transition:transform .12s;transform:rotate(.5deg)}
   #againBtn:active{transform:translateY(3px) translateX(2px) rotate(.5deg);box-shadow:1px 2px 0 rgba(0,0,0,.5)}
@@ -101,7 +101,7 @@ const css = document.createElement('style'); css.textContent = `
     background:var(--ink);border:2px solid rgba(245,233,208,.3);border-radius:18px 9px 0 0/12px 16px 0 0;
     padding:18px 18px calc(20px + env(safe-area-inset-bottom));pointer-events:auto;transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
   #sheet.show{transform:translate(-50%,0)}
-  .shLbl{font-size:11.5px;letter-spacing:.06em;opacity:.7;margin:10px 0 6px}
+  .shLbl{font-size:11.5px;letter-spacing:.02em;opacity:.7;margin:10px 0 6px}
   #sheetClose{position:absolute;top:10px;right:14px;font-size:22px;opacity:.7;cursor:pointer;padding:4px 8px}
   #buckBtn{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;
     display:none;align-items:center;justify-content:center;font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;
@@ -141,7 +141,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="gripLbl" style="display:none"></div>
   <div id="gripWrap" style="position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);overflow:hidden;display:none"><div id="grip" style="height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#ff2a6a,#ffd24a)"></div></div>
   <div id="stamWrap" style="position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:7px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;display:none"><div id="stam" style="height:100%;width:100%;background:linear-gradient(90deg,#49d0ff,#a0ffd0)"></div></div>
-  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.07em;color:#ffb7cd;display:none">HER GRIP</div>
+  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.02em;color:#ffb7cd;display:none">HER GRIP</div>
   <div id="puck"><div id="dot"></div></div>
   <div id="buckBtn" class="disp">BUCK</div>
   <div id="count" class="disp"></div>
