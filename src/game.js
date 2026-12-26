@@ -775,6 +775,7 @@ window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
 window.__ui = () => ui;
 window.__cam = (a, b, f) => { cam.fov = f; cam.updateProjectionMatrix(); cam.position.set(...a); cam.lookAt(...b); post.comp.render(); };
 window.__crowd = (b, h) => stageObj.crowds.forEach(c => crowdStep(c, b, h));
+window.__pose = (st, n = 40) => { for (let i = 0; i < n; i++) rider.update(1 / 60, scene, st); };   // test shots: hold a trick or a fall
 window.__view = (v, m) => { // test shots: put the camera on the rider
   if (m) { for (let i = 0; i < 40; i++) rider.update(1 / 60, scene, { mood: m }); }
   scene.updateMatrixWorld(true); const h = new THREE.Vector3(), q0 = new THREE.Quaternion(); const [k, a, d, up, fov, y] = { face: ['head', .35, .85, .04, 30, .06], front: ['chest', .45, 2.6, .1, 40, -.02], side: ['chest', 1.6, 2.6, .1, 40, -.02], back: ['chest', 2.8, 2.6, .5, 40, -.02], full: ['hips', .7, 4.2, .4, 40, -.1] }[v];

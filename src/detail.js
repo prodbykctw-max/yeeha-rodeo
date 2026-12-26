@@ -35,6 +35,7 @@ export function grain(kind) {
 }
 // ---- material patch. o: kind, tile (repeats per metre), bump, rough, tint, along ('y'|'z' = way the hair lies), flat (ground: one projection), ao, rim ----
 export function dress(mat, o) {
+  o = { tile: 4, bump: 0, rough: 0, tint: 0, ...o };   // anything left out means none (a missing number used to break the shader)
   const maps = FX.maps && o.kind, ao = FX.ao && o.ao, rim = FX.rim && o.rim; if (!maps && !ao && !rim) return mat;
   if (maps && o.set) mat.setValues(o.set);
   const n = x => (+x).toFixed(4);
