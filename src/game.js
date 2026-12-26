@@ -157,7 +157,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     <div id="logo" class="disp">YEEHA<span id="logoSub">RODEO</span></div>
     <div id="pickZone">
       <div id="playBtn" class="disp">TAP TO RIDE</div>
-      <div class="segRow pick" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
+      <div class="segRow pick" data-k="mode"><div class="seg disp" data-v="ride">RIDE</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
       <div class="segRow pick" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
       <div class="segRow pick" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
     </div>
@@ -172,7 +172,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   </div>
   <div id="sheet">
     <div id="sheetClose"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.700 6.200c3.900 3.700 8 7.800 12.600 11.900M18.400 5.700c-4 4-8.100 8.200-12.300 12.700"/></svg></div>
-    <div class="shLbl">MODE</div><div class="segRow" data-k="mode"><div class="seg disp" data-v="ride">RIDE HER</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
+    <div class="shLbl">MODE</div><div class="segRow" data-k="mode"><div class="seg disp" data-v="ride">RIDE</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
     <div class="shLbl">STAGE</div><div class="segRow" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
     <div class="shLbl">LOOK</div><div class="segRow" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
     <div class="shLbl">SOUND</div><div class="segRow" data-k="snd"><div class="seg disp on" data-v="on">ON</div><div class="seg disp" data-v="off">OFF</div></div>
