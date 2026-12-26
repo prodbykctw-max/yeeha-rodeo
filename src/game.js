@@ -114,6 +114,12 @@ const css = document.createElement('style'); css.textContent = `
     box-shadow:4px 5px 0 rgba(0,0,0,.5);transition:transform .1s,border-color .2s;transform:rotate(-2deg)}
   #buckBtn:active{transform:scale(.92) translateY(3px) rotate(-2deg)}
   #buckBtn.hot{animation:bpulse .5s infinite alternate;border-color:#7dff9a}
+  #trickBtn{position:absolute;bottom:calc(158px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));min-width:98px;height:98px;padding:0 10px;display:none;align-items:center;justify-content:center;text-align:center;line-height:1;
+    font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;background:#ffb937;border:3.5px solid #2a0714;border-radius:53% 47% 51% 49%/48% 54% 46% 52%;box-shadow:4px 5px 0 rgba(0,0,0,.5);transform:rotate(2deg);touch-action:none}
+  #trickBtn.show{display:flex;animation:tpulse .5s ease-in-out infinite alternate}
+  #trickBtn.t2{background:#ff9a3d}#trickBtn.t3{background:#ff5f7e;color:#fff6e8}
+  #trickBtn.pressed{animation:none;transform:scale(.88) translateY(3px) rotate(2deg);box-shadow:1px 2px 0 rgba(0,0,0,.5)}
+  @keyframes tpulse{from{transform:rotate(2deg) scale(1);box-shadow:4px 5px 0 rgba(0,0,0,.5),0 0 0 rgba(255,185,55,0)}to{transform:rotate(1deg) scale(1.1);box-shadow:4px 5px 0 rgba(0,0,0,.5),0 0 28px rgba(255,185,55,.8)}}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
   @keyframes bpulse{from{box-shadow:0 5px 0 #9a5a10,0 0 14px rgba(125,255,154,.5)}to{box-shadow:0 5px 0 #9a5a10,0 0 34px rgba(125,255,154,.95)}}
   #cueA{display:none;width:.82em;height:.82em;margin-right:.16em;vertical-align:-.08em;filter:drop-shadow(0 0 10px rgba(255,90,160,.8))}
@@ -150,6 +156,7 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
   <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.02em;color:#ffb7cd;display:none">HER GRIP</div>
   <div id="puck"><div id="dot"></div></div>
   <div id="buckBtn" class="disp">BUCK</div>
+  <div id="trickBtn" class="disp">TRICK</div>
   <div id="count" class="disp"></div>
   <div id="menu" class="ov show">
     <div style="flex:1"></div>
@@ -184,7 +191,7 @@ $('brandMark').src = LOGO;
 // ---------- world ----------
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
-function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, spinM: 0, coil: 0, cueHot: false, streak: 0, bstreak: 0, trickReady: false, trick: null, tricks: 0, bonus: 0, shaky: false, lastTrick: '' }; }
+function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, spinM: 0, coil: 0, cueHot: false, earned: 0, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, trickReady: false, trick: null, tricks: 0, bonus: 0, shaky: false, lastTrick: '' }; }
 // ---------- worlds ----------
 // Each stage and look is built once and kept. A new ride puts everything back where it started; it never rebuilds.
 const worlds = new Map(), KEEP = 2;
@@ -336,10 +343,10 @@ function haptic() {
   try { if (!hapEl) { hapEl = document.createElement('label'); hapEl.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
       const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); hapEl.appendChild(i); document.body.appendChild(hapEl); }
     hapEl.click(); } catch (e) {} }
-const PRESS_SEL = '#playBtn,#againBtn,#buckBtn,.seg,#gearBtn,#sheetClose';
+const PRESS_SEL = '#playBtn,#againBtn,#buckBtn,#trickBtn,.seg,#gearBtn,#sheetClose';
 document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest(PRESS_SEL); if (!el) return;
   initAudio(); el.classList.remove('springback'); el.classList.add('pressed');
-  sClick(el.id === 'buckBtn' || el.id === 'playBtn' || el.id === 'againBtn'); haptic(); }, true);
+  sClick(el.id === 'buckBtn' || el.id === 'trickBtn' || el.id === 'playBtn' || el.id === 'againBtn'); haptic(); }, true);
 const pressRelease = () => { document.querySelectorAll('.pressed').forEach(el => { el.classList.remove('pressed'); el.classList.add('springback'); setTimeout(() => el.classList.remove('springback'), 440); }); };
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, pressRelease, true));
 function sThud(big) { if (!AC) return; sBurst(.1, 140, big ? .28 : .12); const t0 = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain();
@@ -387,7 +394,7 @@ function drawTrail() { const now = performance.now(); tctx.clearRect(0, 0, inner
   if (DBG && ui !== 'menu') { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 190, 136); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
     ['down ' + IN.start, 'moves ' + IN.move, 'lifts ' + IN.end, 'cancels ' + IN.cancel, 'swipes taken ' + IN.taken, 'swipes lost ' + IN.lost, 'held drags ' + IN.held, 'button taps ' + IN.ui].forEach((s, i) => tctx.fillText(s, 16, innerHeight * .62 + 18 + i * 16)); } }
 let strokeN = 0;
-function beginInput(id, x, y, target) { if (target && target.closest && target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn')) return false; if (ui !== 'play' || S.over || paused) return false;
+function beginInput(id, x, y, target) { if (target && target.closest && target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn,#trickBtn')) return false; if (ui !== 'play' || S.over || paused) return false;
   touchId = id; touchO = [x, y]; lastM = [x, y]; touchT = performance.now(); latchUntil = 0; latchMove = null; strokeN++; trail.push({ x, y, t: touchT, s: strokeN }); return true; }
 function moveInput(x, y) { if (!touchO) return; lastM = [x, y]; tgt.z = axis(x - touchO[0]); tgt.x = axis(y - touchO[1]); trail.push({ x, y, t: performance.now(), s: strokeN }); }
 function endInput(x, y, up) {
@@ -474,19 +481,36 @@ $('ovSwap').addEventListener('click', () => { stageName = stageName === 'club' ?
 $('gearBtn').addEventListener('click', () => { initAudio(); const open = !$('sheet').classList.contains('show'); $('sheet').classList.toggle('show', open); paused = open && ui === 'play'; if (open) banner('PAUSED', ''); else if (!S.over) banner('', ''); syncSegs(); });
 $('sheetClose').addEventListener('click', () => { $('sheet').classList.remove('show'); paused = false; if (!S.over) banner('', ''); });
 $('buckBtn').addEventListener('pointerdown', e => { e.stopPropagation(); initAudio(); if (ui === 'play' && mode === 'bull' && !paused) doBuck(); });
+$('trickBtn').addEventListener('pointerdown', e => { e.stopPropagation(); initAudio(); if (ui === 'play' && mode === 'ride' && !paused) doTrick(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui === 'play' && !S.over) { $('sheet').classList.add('show'); paused = true; banner('PAUSED', ''); syncSegs(); } });
 
 // ---------- sim ----------
-const RIDE_TRICKS = [['nohands', 'NO HANDS!'], ['hatfan', 'HAT FAN!'], ['layback', 'LAYBACK!']];
-function trickCue(on) { const c = $('trickCue'); c.querySelector('span').textContent = mode === 'bull' ? 'TRICK READY. BUCK IT' : 'TAP FOR A TRICK'; c.classList.toggle('show', !!on); $('buckBtn').textContent = on && mode === 'bull' ? 'TRICK' : 'BUCK'; }
-function trickUnlock() { if (S.trickReady || S.trick || S.over) return; S.trickReady = true; trickCue(true); sThud(false); haptic(); }
+const RIDE_TRICKS = [null, [['nohands', 'NO HANDS!', 1.6], ['hatfan', 'HAT FAN!', 1.6], ['layback', 'LAYBACK!', 1.7]],
+  [['spin', 'AROUND THE WORLD!', 2.2], ['scissor', 'SCISSOR KICK!', 2.0]], [['handstand', 'HANDSTAND!', 2.8], ['flair', 'FLAIR!', 2.8]]];
+const TIER_AT = [0, 3, 6, 10], TIER_BTN = ['', 'TRICK', 'BIG<br>TRICK', 'CRAZY<br>TRICK'];
+function trickCue(on) { const tb = $('trickBtn'), tier = S.earned || 0; tb.innerHTML = TIER_BTN[tier] || 'TRICK'; tb.className = on && mode === 'ride' ? 'disp show t' + tier : 'disp'; $('buckBtn').classList.toggle('hot', !!(on && mode === 'bull')); $('buckBtn').textContent = on && mode === 'bull' ? 'TRICK' : 'BUCK'; }
+function trickUnlock(tier) { tier = tier || 1; if (S.over || (S.trickReady && (S.earned || 0) >= tier)) return; S.trickReady = true; S.earned = Math.max(S.earned || 0, tier); trickCue(true); sThud(false); haptic(); }
+function leanResult(good) {   // a good lean grows the streak; the streak earns bigger tricks; a miss only resets the streak
+  if (!good) { S.streak = 0; return; } S.streak++; for (let t = 3; t >= 1; t--) if (S.streak >= TIER_AT[t]) { if (t > (S.earned || 0)) trickUnlock(t); break; } }
 function startTrick(n, name, dur) {
   S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; S.hype = 1.25; trickCue(false);
-  sCheer(1); sWhoosh(); haptic(); banner(name, mode === 'ride' ? '+1.0s' : ''); setTimeout(() => { if (!S.over) banner('', ''); }, 1300); }
-function doTrick() {   // rider: needs three good leans in a row; worth a second, leaves her shaky until the next lean
+  sCheer(1); sWhoosh(); haptic(); banner(name, mode === 'ride' ? '+' + (S.trickTier || 1) + '.0s' : ''); setTimeout(() => { if (!S.over) banner('', ''); }, 1300); }
+function doTrick() {   // rider: she can't fall while she's doing a trick she earned
   if (mode !== 'ride' || !S.trickReady || S.trick || S.over) return;
-  const pool = RIDE_TRICKS.filter(t => t[0] !== S.lastTrick), [n, name] = pool[(Math.random() * pool.length) | 0];
-  S.streak = 0; S.bonus += 1; S.shaky = true; startTrick(n, name, 1.5); }
+  const tier = S.earned || 1, pool = RIDE_TRICKS[tier].filter(t => t[0] !== S.lastTrick), [n, name, dur] = pool[(Math.random() * pool.length) | 0];
+  if (S.move) { S.move = null; $('cue').className = ''; }
+  S.streak = 0; S.earned = 0; S.bonus += tier; S.trickTier = tier; S.trickPool = RIDE_TRICKS[tier]; startTrick(n, name, dur); }
+const ez = t => t * t * (3 - 2 * t), TPv = new THREE.Vector3(), TPq = new THREE.Quaternion(), TPe = new THREE.Euler();
+function trickBody(n, k, u) {   // runs after the lean is set on the rider's root
+  const R = rider.root, B = R.userData.base || (R.userData.base = R.position.clone()); R.position.copy(B); R.rotation.y = 0;
+  if (!n || mode !== 'ride') return;
+  if (n === 'spin') { R.rotation.y = Math.PI * 2 * ez(Math.min(1, Math.max(0, (u - .08) / .84))); R.position.y += .07 * Math.sin(Math.PI * u); }
+  else if (n === 'scissor') { R.position.y += .10 * k; R.rotation.x -= .35 * k; }
+  else if (n === 'handstand' || n === 'flair') {   // flip over a point at chest height so she ends up hands-down on the saddle
+    const f = n === 'handstand' ? Math.PI * .96 : Math.PI * .55, th = f * ez(k), P = TPv.set(0, .46, .08);
+    TPq.setFromEuler(TPe.set(th, n === 'flair' ? Math.PI * 4 * ez(Math.min(1, Math.max(0, (u - .15) / .7))) : 0, 0, 'YXZ'));
+    R.quaternion.premultiply(TPq); const off = P.clone().applyQuaternion(TPq); R.position.add(P).sub(off); R.position.y -= (n === 'handstand' ? .32 : .34) * ez(k); }
+}
 function trickEnv(tr) { const u = tr.t / tr.dur; return Math.max(0, Math.min(1, u / .22, (1 - u) / .3)); }
 function doBuck() {
   if (S.cool > 0 || S.stam < .25 || S.over) return;
@@ -506,7 +530,7 @@ function doBuck() {
   S.cueHot = false;
   const c = $('cue'); $('cueT').textContent = whipped && apex > .3 ? 'BIG HIT!' : apex > .4 ? 'GOOD HIT!' : 'WEAK BUCK';
   c.className = 'show ' + (drain > .13 ? 'good' : 'bad');
-  if (drain > .13) { if (++S.bstreak >= 3) trickUnlock(); } else S.bstreak = 0;
+  if (drain > .13) { if (++S.bstreak >= 3) trickUnlock(1); } else S.bstreak = 0;
   setTimeout(() => { if (mode === 'bull' && !S.over && !S.cueHot) $('cue').className = ''; }, 430);
   if (S.herGrip <= 0) throwRider();
 }
@@ -540,7 +564,7 @@ function step(dt) {
     const M = S.move, slow = M && M.phase === 'windup' ? .45 : 1, dte = dt * slow;
     // pick the next move
     S.nextMove -= dt;
-    if (!M && S.nextMove <= 0) {
+    if (!M && S.nextMove <= 0 && !S.trick) {
       const dirs = [{ n: 'fwd', mx: 0, mf: 1, cue: 'LEAN BACK' }, { n: 'back', mx: 0, mf: -1, cue: 'LEAN FORWARD' }, { n: 'left', mx: -1, mf: 0, cue: 'LEAN RIGHT' }, { n: 'right', mx: 1, mf: 0, cue: 'LEAN LEFT' }];
       const d = dirs[(Math.random() * 4) | 0];
       const chain = S.chainNext; S.chainNext = false;
@@ -557,14 +581,14 @@ function step(dt) {
         // throw shoves the dot; bracing the called way cancels it
         const alignF = mf !== 0 ? Math.max(0, lean.x * mf) : 0;
         const alignX = mx !== 0 ? Math.max(0, -lean.z * mx) : 0;
-        const brace = Math.min(1, alignF + alignX) * (1 - .35 * (mode === 'ride' ? tE : 0)); m.best = Math.max(m.best || 0, brace);
+        const brace = Math.min(1, alignF + alignX); m.best = Math.max(m.best || 0, brace);
         const wrong = (mf !== 0 ? Math.max(0, -lean.x * mf) : 0) + (mx !== 0 ? Math.max(0, lean.z * mx) : 0);
-        const k = m.imp * (4.7 * (1 - brace * .93) + 2.3 * wrong) * (S.shaky ? 1.3 : 1);
+        const k = m.imp * (4.7 * (1 - brace * .93) + 2.3 * wrong);
         S.bvf += mf * k * dt; S.bvx += mx * k * dt;
         const good = brace > .35;
         $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4);
-        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; $('cue').className = ''; S.shaky = false;
-          if ((m.best || 0) > .35) { if (++S.streak >= 3) trickUnlock(); } else { S.streak = 0; if (S.trickReady) { S.trickReady = false; trickCue(false); } } S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
+        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; $('cue').className = '';
+          leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
           const comboP = Math.min(.4, Math.max(0, (S.t - 9) * .045));
           if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = Math.max(.55, 1.9 - S.t * .06); } }
       }
@@ -574,16 +598,19 @@ function step(dt) {
     S.bvx += (-S.bx * 1.2 - S.bvx * 2.1) * dt;
     S.bf += S.bvf * dt; S.bx += S.bvx * dt;
     if (!S.move) { S.bf *= 1 - dt * .45; S.bx *= 1 - dt * .45; }
-    if (S.shaky) { S.bvx += Math.sin(T * 7.3) * dt * .9; S.bvf += Math.cos(T * 6.1) * dt * .7; }
+    const inTrick = !!S.trick; if (inTrick) { const h = 1 - Math.min(1, dt * 3); S.bf *= h; S.bx *= h; S.bvf *= h; S.bvx *= h; S.nextMove = Math.max(S.nextMove, .9); }
     // dramatic bull motion
-    const swing = Math.sin(Math.PI * mp);
-    pitch = -coil * .3 * (S.move && S.move.mf ? S.move.mf : 1) + (mf ? -mf * 1.12 * swing : 0) + .07 * Math.sin(2.1 * T);
-    roll = (mx ? -mx * .52 * swing : 0) + coil * .16 * (S.move && S.move.mx ? S.move.mx : 0) + .06 * Math.sin(2.7 * T);
-    S.spinV = mx ? mx * 4.4 * swing : S.spinV * (1 - dt * 6);
+    const AMP = (.42 + .58 * Math.min(1, S.t / 26)) * (S.trick ? .45 : 1);   // gentle at first, full fury by the third gear; calmer under a trick
+    if (S.move && S.move.phase === 'active') coil = Math.max(0, 1 - mp * 2.6) ** 2;
+    const swing = Math.sin(Math.PI * mp), cm = S.move ? S.move : null;
+    let tp = -coil * .3 * (cm && cm.mf ? cm.mf : 1) + (mf ? -mf * 1.12 * swing : 0), tr = (mx ? -mx * .52 * swing : 0) + coil * .16 * (cm && cm.mx ? cm.mx : 0);
+    tp = tp * AMP + .06 * Math.sin(2.1 * T); tr = tr * AMP + .05 * Math.sin(2.7 * T);
+    const sk = 1 - Math.exp(-dt * 9); S.sp += (tp - S.sp) * sk; S.sr += (tr - S.sr) * sk; pitch = S.sp; roll = S.sr;
+    S.spinV += ((mx ? mx * 4.4 * swing * AMP : 0) - S.spinV) * (1 - Math.exp(-dt * 7));
     S.yaw += S.spinV * dte;
-    S.hop = (mf ? .64 : mx ? .3 : 0) * swing; S.coil = coil;
+    S.sh += ((mf ? .64 : mx ? .3 : 0) * swing * AMP - S.sh) * sk; S.hop = S.sh; S.coil = coil * AMP;
     S.pv = (pitch - S.pitch) / dt; S.rv = (roll - S.roll) / dt; S.pitch = pitch; S.roll = roll;
-    if (Math.hypot(S.bx, S.bf) > 1) fall();
+    if (!S.trick && Math.hypot(S.bx, S.bf) > 1) fall();
   }
   if (mech) { mech.pivot.rotation.set(-.1 + pitch * .7, S.yaw, roll * .6); mech.pivot.position.y = .58 + (S.hop || 0) * .4; }
   if (bull) {
@@ -605,15 +632,17 @@ function step(dt) {
     const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.06, 120, .04); }
   }
   // rider counters the bull
-  const rlx = mode === 'bull' ? Math.max(-1, Math.min(1, pitch * 1.15)) * .5 : lean.x * .42 + (S.bf || 0) * .35;
-  const rlz = mode === 'bull' ? Math.max(-1, Math.min(1, roll * 1.1)) * .45 : lean.z * .4 + (S.bx || 0) * .3;
+  const vk = 1 - Math.exp(-dt * 8); S.vlx += (lean.x - S.vlx) * vk; S.vlz += (lean.z - S.vlz) * vk;
+  const rlx = mode === 'bull' ? Math.max(-1, Math.min(1, pitch * 1.15)) * .5 : (S.vlx * .42 + (S.bf || 0) * .35) * (1 - tE);
+  const rlz = mode === 'bull' ? Math.max(-1, Math.min(1, roll * 1.1)) * .45 : (S.vlz * .4 + (S.bx || 0) * .3) * (1 - tE);
   rider.root.rotation.x = -pitch * .5 + rlx;
   rider.root.rotation.z = -roll * .5 + rlz;
+  trickBody(tN, tE, window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0);
   const fan = tN === 'hatfan' ? tE : 0;
   rider.armHat.rotation.z = .5 * Math.sin(5.5 * T) * (.4 + I) * (1 - fan) + fan * 1.05 * Math.sin(11 * T);
   rider.armHat.rotation.x = .35 * Math.cos(5.5 * T) * (.4 + I) * (1 - fan) + fan * .7 * Math.cos(11 * T);
   rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
-  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); rider.update(dt, scene, { trick: tN && mode === 'ride' ? { n: tN, k: tE } : null, mood: { smile: Math.max((1 - grit) * (.55 + .4 * (S.hype || 0)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
+  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); rider.update(dt, scene, { trick: tN && mode === 'ride' ? { n: tN, k: tE, u: window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0 } : null, mood: { smile: Math.max((1 - grit) * (.55 + .4 * (S.hype || 0)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
   if (mode === 'ride' && S.t >= 8 && !S.q8) { S.q8 = true; S.hype = 1.2; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
   if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t + (mode === 'ride' ? S.bonus : 0);
@@ -712,7 +741,8 @@ window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt)
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });
-window.__unlockTrick = () => trickUnlock();
+window.__unlockTrick = t => trickUnlock(t);
+window.__rb = () => { const o = {}, v = new THREE.Vector3(); rider.root.updateWorldMatrix(true, true); for (const n of ['hips', 'head', 'handL', 'handR', 'footL', 'footR', 'shinL']) { rider.bones[n].getWorldPosition(v); o[n] = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; } rider.root.parent.getWorldPosition(v); o.mount = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return o; };
 window.__state = () => ({ t: +S.t.toFixed(2), gear: S.gear, grip: +S.grip.toFixed(3), herGrip: +S.herGrip.toFixed(3), stam: +S.stam.toFixed(2), ride: +S.ride.toFixed(2), bal: +Math.hypot(S.bx, S.bf).toFixed(3), over: S.over, stage: stageName, look, mode, streak: S.streak, bstreak: S.bstreak, ready: S.trickReady, trick: S.trick ? S.trick.n : '', tricks: S.tricks, bonus: S.bonus });
 window.__buck = doBuck;
 window.__pitch = () => S.pitch;
