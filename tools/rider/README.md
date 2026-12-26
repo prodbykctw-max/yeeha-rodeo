@@ -5,3 +5,6 @@ Run in order with Blender's Python module (`bpy`): `dress.py` (body, pose, cloth
 
 ## The crowd
 `people.py` builds eight dressed adults on the same CC0 body, each in five poses and two levels of detail. `pexport.py` writes `src/people.js`. The game blends the poses on the graphics chip (`src/crowd.js`).
+
+## The other riders
+`mkchar.py <name>` copies this pipeline for another rider and swaps in that rider's body, clothes, hair, jewelry and skin (`chad`, `theda`). Run the same four steps in the copy; `export.py` writes `src/rider_<name>.js`, which reuses LAYA's denim and leather. The game picks the rider on the start screen and only unpacks the one you pick.

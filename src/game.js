@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildBull } from './actors.js';
-import { buildRider, riderReady } from './rider.js';
+import { buildRider, riderReady, loadRider, RIDERS } from './rider.js';
 import { buildClub, buildRodeo, buildMech } from './stages.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
@@ -10,7 +10,7 @@ import { LOGO } from './brand.js';
 import { LOOP_M4A, BITE_M4A, LOOP_PRE, LOOP_LEN, HIT_DELTA } from './laya_audio.js';
 
 const q = new URLSearchParams(location.search);
-let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride';
+let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride', who = RIDERS.includes(q.get('who')) ? q.get('who') : 'laya';
 let ui = 'menu';
 const CAMQ = q.get('camq') ? JSON.parse(q.get('camq')) : null;
 const MANUAL = q.get('manual') === '1';
@@ -74,6 +74,17 @@ const css = document.createElement('style'); css.textContent = `
   #pickZone #playBtn{margin:0}
   #menu .segRow.pick{display:none;gap:min(14px,3vw);margin:0;max-width:96vw}
   #menu .segRow.pick.cur{display:flex;animation:pickIn .26s cubic-bezier(.3,1.6,.5,1)}
+  #whoRow{align-items:center}
+  .whoArr{width:64px;height:72px;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+  .whoArr svg{width:56px;height:56px;overflow:visible;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.6))}
+  .whoArr path{fill:none;stroke:#ffb937;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+  .whoArr:active svg{transform:scale(.86)}
+  #whoDots{position:absolute;left:0;right:0;bottom:-26px;display:none;justify-content:center;gap:12px}
+  #whoDots i{width:11px;height:11px;border:2.5px solid #f5e9d0;border-radius:52% 48% 55% 45%;background:transparent}
+  #whoDots i.on{background:#ffb937}
+  #menu.whoStep #whoDots{display:flex}
+  #menu.whoStep #brandMark,#menu.whoStep #logo{opacity:0;transition:opacity .25s}
+  #brandMark,#logo{transition:opacity .25s}
   #menu .segRow.pick .seg{padding:20px min(22px,3.6vw);font-size:min(19px,4.4vw);min-width:min(128px,38vw);white-space:nowrap;text-align:center;background:#1e1219;border:3px solid #f5e9d0;box-shadow:5px 6px 0 rgba(0,0,0,.55)}
   #menu .segRow.pick .seg.on{background:#d91e36}
   #menu .segRow.pick .seg:first-child{transform:rotate(-1.4deg)}
@@ -165,6 +176,8 @@ const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = `
     <div id="pickZone">
       <div id="playBtn" class="disp">TAP TO RIDE</div>
       <div class="segRow pick" data-k="mode"><div class="seg disp" data-v="ride">RIDE</div><div class="seg disp" data-v="bull">BE THE BEAST</div></div>
+      <div class="segRow pick" data-k="who" id="whoRow"><div id="whoPrev" class="whoArr"><svg viewBox="0 0 24 24"><path d="M15.6 4.2 C13.1 6.9 10.4 9.5 7.7 12.4 C10.3 14.9 12.9 17.3 16.1 19.9"/></svg></div><div class="seg disp" data-v="pick" id="whoPick">PICK</div><div id="whoNext" class="whoArr"><svg viewBox="0 0 24 24"><path d="M8.6 4.1 C11.4 6.8 13.9 9.8 16.5 12.2 C14.1 14.7 11.2 17.5 8.1 20.0"/></svg></div></div>
+      <div id="whoDots"><i></i><i></i><i></i></div>
       <div class="segRow pick" data-k="stage"><div class="seg disp" data-v="club">CLUB</div><div class="seg disp" data-v="rodeo">RODEO</div></div>
       <div class="segRow pick" data-k="look"><div class="seg disp" data-v="frazetta">OUTLAW</div><div class="seg disp" data-v="bayonetta">NEON</div></div>
     </div>
@@ -203,14 +216,14 @@ function makeWorld(st, lk) {
   let mech = null, bull = null, mount;
   if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
   else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; }
-  const rider = buildRider(lk, LITE); mount.add(rider.root); let puffs;
+  const rider = buildRider(lk, LITE, who); mount.add(rider.root); let puffs;
   const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d');
   const pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128);
   const pt = new THREE.CanvasTexture(pc); puffs = [];
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
   const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.09, .45, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.32, contrast: 1.16, vig: .3 }); }
   const home = []; (mech || bull).root.traverse(o => home.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
-  return { st, lk, scene, L, Lp, stageObj, env, mech, bull, mount, rider, puffs, home, used: 0 };
+  return { st, lk, who, scene, L, Lp, stageObj, env, mech, bull, mount, rider, puffs, home, used: 0 };
 }
 function freeWorld(w) {
   const mats = new Set(); for (const sc of [w.scene, w.stageObj && w.stageObj.envScene]) if (sc) sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh || (o.isLight && o.dispose)) o.dispose(); });
@@ -236,8 +249,11 @@ async function warmOther() { // while the menu is up, get the other stage ready 
     rt.dispose(); if (w.mi >= ms.length) { w.done = true; window.__ready = st; } } catch (e) { console.warn(e); } warming = false;
 }
 let world = null;
+function swapRider(w) {   // same stage, different rider: take the old one off the animal, seat the new one
+  const old = w.rider; if (old.root.parent) old.root.parent.remove(old.root); old.root.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+  w.rider = buildRider(w.lk, LITE, who); w.mount.add(w.rider.root); w.who = who; w.home = []; (w.mech || w.bull).root.traverse(o => w.home.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()])); }
 function buildWorld() {
-  const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w);
+  const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w); if (w.who !== who) swapRider(w);
   ({ scene, L, stageObj, mech, bull, mount, rider } = w); window.__puffs = w.puffs;
   for (const [o, p, x, r, s] of w.home) { if (o.parent !== p && p) p.add(o); o.position.copy(x); o.quaternion.copy(r); o.scale.copy(s); }
   rider.reset(); for (const u of w.puffs) u.sp.visible = false;
@@ -447,14 +463,16 @@ function syncSegs() {
     row.querySelectorAll('.seg').forEach(s => { if (s.dataset.v) s.classList.toggle('on', s.dataset.v === cur); });
   });
 }
-const STEPS = ['mode', 'stage', 'look']; let menuStep = 0, picking = false;
-function showStep(n) { menuStep = n; picking = false; $('playBtn').style.display = n === 0 ? '' : 'none';
+const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, swapping = false;
+function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === who)); }
+async function setWho(step) { if (swapping || ui !== 'menu') return; swapping = true; const nw = RIDERS[(RIDERS.indexOf(who) + step + RIDERS.length) % RIDERS.length]; await loadRider(nw); who = nw; buildWorld(); whoDots(); swapping = false; }
+function showStep(n) { menuStep = n; picking = false; $('playBtn').style.display = n === 0 ? '' : 'none'; $('menu').classList.toggle('whoStep', STEPS[n - 1] === 'who'); whoDots();
   document.querySelectorAll('#menu .segRow.pick').forEach(r => { r.classList.toggle('cur', n > 0 && r.dataset.k === STEPS[n - 1]); r.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); }); }
 document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click', () => {
   initAudio(); const k = s.parentElement.dataset.k, v = s.dataset.v; if (!k || !v) return;
   if (s.closest('#menu')) { if (picking || ui !== 'menu' || k !== STEPS[menuStep - 1]) return; picking = true; s.classList.add('on');
-    if (k === 'mode') mode = v; else if (k === 'stage') stageName = v; else look = v;
-    setTimeout(() => { if (menuStep < 3) showStep(menuStep + 1); else startRide(); }, 220); return; }
+    if (k === 'mode') mode = v; else if (k === 'stage') stageName = v; else if (k === 'look') look = v;
+    setTimeout(() => { if (menuStep < STEPS.length) showStep(menuStep + 1); else startRide(); }, 220); return; }
   if (k === 'mode' && v !== mode) { mode = v; buildWorld(); }
   else if (k === 'stage' && v !== stageName) { stageName = v; buildWorld(); }
   else if (k === 'look' && v !== look) { look = v; buildWorld(); }
@@ -475,6 +493,11 @@ function startRide() {
   tick();
 }
 $('playBtn').addEventListener('click', () => { initAudio(); showStep(1); });
+$('whoPrev').addEventListener('click', e => { e.stopPropagation(); initAudio(); sClick(false); haptic(); setWho(-1); });
+$('whoNext').addEventListener('click', e => { e.stopPropagation(); initAudio(); sClick(false); haptic(); setWho(1); });
+{ let sx = null, sy = 0; const M_ = $('menu');   // swipe left or right anywhere on the screen to change riders
+  M_.addEventListener('touchstart', e => { if (STEPS[menuStep - 1] !== 'who') return; const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  M_.addEventListener('touchend', e => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { haptic(); setWho(dx < 0 ? 1 : -1); } }, { passive: true }); }
 $('againBtn').addEventListener('click', startRide);
 $('ovMenu').addEventListener('click', () => { buildWorld(); setUi('menu'); });
 $('ovSwap').addEventListener('click', () => { stageName = stageName === 'club' ? 'rodeo' : 'club'; startRide(); });
@@ -722,8 +745,9 @@ function frame() {
     acc = 0;
     if (ui === 'menu' || ui === 'count') {
       S.menuA = (S.menuA || 0) + dt * (ui === 'count' ? .04 : .1);
-      const r = stageName === 'club' ? 6.4 : 8.0;
-      cam.position.set(Math.sin(S.menuA) * r, 2.4, Math.cos(S.menuA) * r); cam.lookAt(0, 1.4, 0); rider.update(dt, scene, { mood: { smile: .8, brow: .3 } });
+      const pickWho = ui === 'menu' && STEPS[menuStep - 1] === 'who'; S.camZ = (S.camZ || 0) + ((pickWho ? 1 : 0) - (S.camZ || 0)) * Math.min(1, dt * 3);
+      const z = S.camZ, r = (stageName === 'club' ? 6.4 : 8.0) * (1 - z) + 3.0 * z, ca = S.menuA * (1 - z) + (Math.PI * .1 + Math.sin(S.menuA * 2) * .25) * z, mp = new THREE.Vector3(); mount.getWorldPosition(mp);
+      cam.position.set(Math.sin(ca) * r, 2.4 * (1 - z) + (mp.y + .55) * z, Math.cos(ca) * r); cam.lookAt(0, 1.4 * (1 - z) + (mp.y + .32) * z, 0); rider.update(dt, scene, { mood: { smile: .8, brow: .3 } });
     }
     post.comp.render();
   }
@@ -736,7 +760,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); });
-Promise.all([riderReady, peopleReady]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warmOther(); }, 1500); });
+Promise.all([riderReady, peopleReady, loadRider(who)]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warmOther(); }, 1500); });
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render;
