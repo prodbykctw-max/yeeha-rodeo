@@ -38,8 +38,8 @@ export function makePost(renderer, scene, camera, W, Hh, lite) {
   const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(W, Hh), 0, 0, 0); comp.addPass(rp); comp.addPass(bloom); { const h = bloom.materialHighPassFilter; h.fragmentShader = h.fragmentShader.replace('void main()', capped + '\nvoid main()').replace('float v = luminance', 'texel.rgb = capped(texel.rgb); float v = luminance'); if (!h.fragmentShader.includes('texel.rgb = capped')) console.warn('glow pass is not guarded'); h.needsUpdate = true; }   // a second guard, for anything drawn by a shader of its own
   let bokeh = { enabled: false, uniforms: { focus: { value: 6 }, aperture: { value: 0 }, maxblur: { value: 0 } } };
   if (!lite) { bokeh = new Lens(camera); comp.addPass(bokeh); }
-  comp.addPass(new OutputPass());
-  const g = new ShaderPass(GRADE), u = g.uniforms; u.res.value.set(W, Hh); comp.addPass(g);
+  const out = new OutputPass(); comp.addPass(out);
+  const g = new ShaderPass(GRADE), u = g.uniforms; g.material.toneMapped = false; u.res.value.set(W, Hh); comp.addPass(g);
   let thin = 0, kuw = 0, focusOn = false;   // thin: 0 = everything, 1 = no lens blur, lighter brush and edges, 2 = no brush, no glow
   const lean = n => { thin = n; bokeh.enabled = focusOn && !n; u.kuw.value = n > 1 ? 0 : n ? Math.min(kuw, 2) : kuw; bloom.enabled = n < 2 && !(lite && n); if (!lite) for (const t of [comp.renderTarget1, comp.renderTarget2]) { const s = n ? 2 : 4; if (t.samples !== s) { t.samples = s; t.dispose(); } } };
   const use = (scene, L) => {
@@ -47,5 +47,7 @@ export function makePost(renderer, scene, camera, W, Hh, lite) {
     bokeh.uniforms.aperture.value = L.aperture || .00018; bokeh.uniforms.maxblur.value = L.maxblur || .012;
     u.contrast.value = L.grade.contrast; u.sat.value = L.grade.sat; u.vig.value = L.grade.vig; u.grain.value = lite ? Math.min(L.grade.grain, .02) : L.grade.grain; u.lift.value.set(...L.grade.lift); u.gain.value.set(...L.grade.gain); kuw = lite ? 0 : L.grade.kuw; u.kuw.value = kuw; u.mixk.value = L.grade.kuwMix ?? 1;
   };
-  return { comp, bokeh, use, lean, focus: on => { focusOn = on; lean(thin); }, size: (w, h) => { comp.setSize(w, h); u.res.value.set(w, h); } };
+  // the club and the outdoors finish the picture with two different film curves: build both before either is needed
+  const tones = to => { const was = renderer.toneMapping, scr = out.renderToScreen; out.renderToScreen = false; for (const t of [THREE.ACESFilmicToneMapping, THREE.AgXToneMapping]) { renderer.toneMapping = t; out.render(renderer, to, comp.readBuffer); for (const x of renderer.info.programs) if (!x.kept) { x.kept = true; x.usedTimes++; } } renderer.toneMapping = was; out.renderToScreen = scr; renderer.setRenderTarget(null); };
+  return { comp, bokeh, use, lean, tones, focus: on => { focusOn = on; lean(thin); }, size: (w, h) => { comp.setSize(w, h); u.res.value.set(w, h); } };
 }

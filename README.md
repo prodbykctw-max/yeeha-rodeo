@@ -14,14 +14,20 @@ Models:
 - Places: `tools/scene/range.py` (rodeo grounds), `club.py` (brick and boards), `lasso.py` (loading rope), `neon.py` (the club's neon signs). `tools/voice/announcer.py` says the names.
 - After any of these, rebuild the packs: `MESHOPT=<folder with node_modules/meshoptimizer> node tools/speed/pack.mjs`, then build. The packs come in two sizes: `lo` for phones, `hi` for computers. File names carry a fingerprint, so a returning visitor never mixes old and new.
 
-Speed (v32):
-- One rider and one stage load before the menu. The rest arrives while the menu is open (`warm()` in `src/game.js`), so picking only swaps what is ready.
+Speed:
+- One rider and one stage load before the menu, and on a phone their files start coming down while the page itself is still arriving. Everything else starts downloading the moment those are in (`ahead()` in `src/game.js`), riders first.
+- While the menu or the score card is up, `warm()` gets ready whatever can be tapped next, in small steps. Whatever the player is actually waiting for goes first and at full speed (`rush`), any touch makes the quiet work pause (`hush`), and it all stops the moment a ride starts.
+- The slow part of a switch is the graphics chip building programs, so there must be few of them: numbers and names go into a shader as uniforms, never into its text or its cache key. The day look carries the dusk look's four lamps switched off, so both looks share every program; a lamp that is off is skipped. Programs are never thrown away (`keepPrograms()`). `__gl.info.programs.length` counts them.
+- A tap in the rider picker answers at once: name, dot and announcer change, no tap is dropped, and the seat is empty until that rider is ready.
+- Pictures are unpacked off the main thread and let go once the graphics chip has them (`picture()` in `src/data.js`).
 - Models are slimmed by `tools/speed/pack.mjs`.
 - Materials share their shaders (`src/detail.js`), still scenery is merged (`src/still.js`), shadows use one simple body per rider.
 - On computers the lens blur reads the depth that is already there instead of drawing the stage again (`src/post.js`).
 - `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. `?lite=1` forces the phone version, `?lite=0` the computer version.
 
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.
+
+Before shipping any change to loading, riders or stages, run `PLAYWRIGHT=<folder> node tools/test/switch.mjs`, and again with `ENG=webkit` in front (the iPhone's engine). It taps like somebody in a hurry.
 
 Before shipping any change to riders or stages, run `PLAYWRIGHT=<folder with node_modules/playwright> node tools/test/swap.mjs`. It taps through every rider switch and fails if any piece of another rider is still on the stage. Riders are kept in memory between picks, so anything a rider wears has to hang on that rider, never on the scene.
 
@@ -34,7 +40,7 @@ The neon (`src/neon.js`): every sign is a line in `src/neon_art.json`, traced an
 Light: the club keeps its first light color (film curve ACES, see `renderer.toneMapping` in `src/game.js`); the outdoor stage uses AgX.
 
 Nothing goes through anything (`src/solid.js`, `src/rider.js`): the animal's barrel is measured once from the real model and `solid(point)` says how far outside it a point is. Every frame, after the pose is set:
-- `legs()` bends each leg round the animal, the other leg, the hand on the handle and the horse's own front legs and neck. A knee is a hinge and folds to about 146 degrees.
+- `legs()` bends each leg round the animal, the other leg, the hand on the handle and the horse's own front legs and neck. A knee is a hinge and folds to about 146 degrees. It starts from a natural riding seat (`SEAT`): thighs down along the animal, shins closing in under its belly, toes forward. Thighs and loose pants press flat against the hide (`SOFT`, `CLOTH`); leather boots do not.
 - `fit()` keeps wrists inside about 60 degrees (more with body weight on them) and elbows inside about 143. When a pose asks for more, the hand turns round what it is holding. A hand on the handle rolls round the bar to follow the forearm.
 - `clearOf()` pushes a free hand and what it carries (LAYA's hat, LaTheda's microphone) clear of the animal, the thighs, the shins and the body.
 - LAYA's hair slides off her face instead of hanging over it. Chad's hat comes off for the handstand, spins on his boot, and lands back on his head.

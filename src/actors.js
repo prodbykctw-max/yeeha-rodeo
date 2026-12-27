@@ -1,11 +1,11 @@
 // The stallion: a real horse's skin over sixteen joints (tools/horse), with a mane and tail that swing.
 import * as THREE from 'three';
-import { pack, LITE } from './data.js';
+import { pack, picture, LITE } from './data.js';
 import { dress } from './detail.js';
 import { BAR, handle, strap, outline } from './grip.js';
 let M = null, BIN = null, AT = 0, GEO = null, once = null; const TX = {}, arr = (T, at, n) => new T(BIN, AT + at, n);
 export const horseReady = () => once || (once = pack('horse').then(async p => { M = p.meta; BIN = p.bin; AT = p.at;
-  await Promise.all(Object.entries(M.tex).map(async ([k, [at, n]]) => { const im = new Image(), u = URL.createObjectURL(new Blob([new Uint8Array(BIN, AT + at, n)], { type: 'image/webp' })); im.src = u; await im.decode(); URL.revokeObjectURL(u); const t = new THREE.Texture(im); t.anisotropy = LITE ? 2 : 4; if (k === 'lock') t.flipY = false; if (k === 'coat') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; t.needsUpdate = true; TX[k] = t; })); }));
+  await Promise.all(Object.entries(M.tex).map(async ([k, [at, n]]) => { const t = new THREE.Texture(); t.anisotropy = LITE ? 2 : 4; if (k === 'lock') t.flipY = false; if (k === 'coat') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; TX[k] = await picture(t, BIN, AT + at, n); })); }).catch(e => { once = null; throw e; }));
 function geos() { if (GEO) return GEO; const A = THREE.BufferAttribute, mk = e => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new A(arr(Float32Array, e.p, e.n * 3), 3)); g.setAttribute('normal', new A(Float32Array.from(arr(Int16Array, e.nr, e.n * 3), x => x / 32767), 3)); g.setAttribute('uv', new A(arr(Float32Array, e.uv, e.n * 2), 2)); g.setAttribute('skinIndex', new A(arr(Uint8Array, e.si, e.n * 4), 4)); g.setAttribute('skinWeight', new A(arr(Uint8Array, e.sw, e.n * 4), 4, true)); return g; };
   const h = M.hide, hide = mk(h), hair = mk(M.hair), shade = new THREE.BufferGeometry(), all = arr(Uint16Array, h.ix, h.ni + h.ns); hide.setIndex(new A(all.subarray(0, h.ni), 1)); for (const k of ['position', 'skinIndex', 'skinWeight']) shade.setAttribute(k, hide.attributes[k]); shade.setIndex(new A(all.subarray(h.ni), 1));
   hair.setIndex(new A(arr(Uint16Array, M.hair.ix, M.hair.ni), 1)); hair.setAttribute('sway', new A(arr(Float32Array, M.hair.sway, M.hair.n), 1)); hair.setAttribute('shade', new A(arr(Float32Array, M.hair.shade, M.hair.n), 1)); return GEO = { hide, hair, shade }; }

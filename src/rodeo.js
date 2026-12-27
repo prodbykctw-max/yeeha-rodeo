@@ -1,16 +1,16 @@
 // The outdoor arena. The land and sky all around are real places, photographed (Poly Haven, CC0). What we ride in is built: dirt, pipe panels, bleachers under a tin roof, chutes, poles, field grass.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pack, LITE } from './data.js';
+import { pack, picture, LITE } from './data.js';
 import { crowd } from './crowd.js';
 import { SMILE_ASPECT } from './smile.js';
 import { LOGO_ASPECT } from './brand.js';
 import { tex, onLogo, onSmile, logoIm, smile } from './stages.js';
 let ME = null, FILES = null, job = null; const T = {}, late = {};
-const open = k => late[k] || (late[k] = (async () => { const [at, n] = ME.tex[k], im = new Image(), u = URL.createObjectURL(new Blob([new Uint8Array(FILES.bin, FILES.at + at, n)], { type: 'image/webp' })); im.src = u; await im.decode(); URL.revokeObjectURL(u); const t = new THREE.Texture(im), place = k === 'day' || k === 'dusk';
-  if (place) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; } else t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = place || LITE ? 2 : 8; if (k.endsWith('_d') || k === 'brush') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; t.needsUpdate = true; T[k] = t; })());
+const open = k => late[k] || (late[k] = (async () => { const [at, n] = ME.tex[k], t = new THREE.Texture(), place = k === 'day' || k === 'dusk';
+  if (place) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; } else t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = place || LITE ? 2 : 8; if (k.endsWith('_d') || k === 'brush') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; T[k] = await picture(t, FILES.bin, FILES.at + at, n); })());
 const PLACE = { bayonetta: 'day', frazetta: 'dusk' };
-export const rangeReady = look => (job || (job = (async () => { [FILES] = await Promise.all([pack('range'), document.fonts.load('40px Marker')]); ME = FILES.meta; await Promise.all(Object.keys(ME.tex).filter(k => k !== 'day' && k !== 'dusk').map(open)); })())).then(() => open(PLACE[look]));
+export const rangeReady = look => (job || (job = (async () => { [FILES] = await Promise.all([pack('range'), document.fonts.load('40px Marker')]); ME = FILES.meta; await Promise.all(Object.keys(ME.tex).filter(k => k !== 'day' && k !== 'dusk').map(open)); })().catch(e => { job = null; throw e; }))).then(() => open(PLACE[look]));
 
 // ---- the place: one long photograph wrapped all the way round, brighter than a screen can show where the sky is
 const PANO = `uniform sampler2D tP; uniform vec4 uP; uniform vec3 uPt; uniform vec2 uPk;
@@ -74,7 +74,7 @@ export function rodeo(scene, L, rng, lite) {
     for (let i = 0; i <= 4; i++) { const a = C - .167 + i * .107; posts.push(pipe(V(a, 26.25, 0), V(a, 26.25, 2.5), .07, 8), pipe(V(a, 27.6, 0), V(a, 27.6, 6.2), .08, 8), pipe(V(a, 30.4, 0), V(a, 30.4, 5.7), .08, 8)); } deck.push(arc(26.7, 30.6, 2.35, 2.45, C - .19, C + .28, 10), arc(27.5, 27.56, 2.45, 3.5, C - .19, C + .28, 10)); add(bars, red, true); add(posts, steel, true); add(deck, woodM(R.wall, .5), true); add([arc(26.9, 31, 5.95, 6.05, C - .2, C + .29, 10)], new THREE.MeshStandardMaterial({ color: R.tin, roughness: .6, metalness: .4 }), true); }
   // ---- light poles
   { const wood = woodM(0x9a8a78, .3), poles = [], rack = [], lamp = []; for (const a of [-2.3, -.75, .62, 2.25]) { const b = V(a, 37, 0); poles.push(new THREE.CylinderGeometry(.11, .17, 15, 9).translate(b.x, 7.5, b.z)); const side = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), c = V(a, 36.8, 14.2); for (const y of [0, .8]) rack.push(pipe(c.clone().addScaledVector(side, -1.5).setY(14.2 - y), c.clone().addScaledVector(side, 1.5).setY(14.2 - y), .05, 6)); for (let i = 0; i < 6; i++) { const p = V(a, 36.6, 14.2 - (i > 2 ? .8 : 0)).addScaledVector(side, (i % 3 - 1) * 1.1); lamp.push(at(new THREE.CylinderGeometry(.24, .13, .3, 12), o => { o.position.copy(p); o.lookAt(0, 0, 0); o.rotateX(Math.PI / 2); })); }
-      if (R.floodOn) { const sl = new THREE.SpotLight(R.flood, R.floodI, 90, .5, .7, 1.4); sl.position.copy(b).setY(14); sl.target.position.set(0, 0, 0); scene.add(sl, sl.target); } } add(poles, wood); add(rack, steel); add(lamp, R.floodOn ? new THREE.MeshBasicMaterial({ color: new THREE.Color(R.flood).multiplyScalar(5) }) : steel, false, false); }
+      { const sl = new THREE.SpotLight(R.floodOn ? R.flood : 0x000000, R.floodOn ? R.floodI : 0, 90, .5, .7, 1.4);   /* by day they are up there too, switched off: then day and dusk share every graphics program, and whichever look is picked is ready */ sl.position.copy(b).setY(14); sl.target.position.set(0, 0, 0); scene.add(sl, sl.target); } } add(poles, wood); add(rack, steel); add(lamp, R.floodOn ? new THREE.MeshBasicMaterial({ color: new THREE.Color(R.flood).multiplyScalar(5) }) : steel, false, false); }
 
   // ---- the field outside the rail: real broom sedge, grass and weeds on crossed cards, swaying
   { const cells = R.brush, list = [], n = lite ? 700 : 1700; for (let k = 0; list.length < n && k < n * 6; k++) { const a = rng() * 6.2832, r = 26.1 + Math.pow(rng(), 1.7) * 46, da = Math.abs(((a - Math.PI + 9.4248) % 6.2832) - 3.1416); if (r < 46 && da < 1.03) continue; if (r < 33 && Math.abs(a - 1.62) < .34) continue; const c = cells[Math.floor(rng() * cells.length)]; list.push([a, r, c[0], c[1] * (.7 + rng() * .6), rng()]); }
