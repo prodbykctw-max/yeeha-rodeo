@@ -91,7 +91,7 @@ export function rodeo(scene, L, rng, lite) {
   // ---- light
   scene.add(new THREE.HemisphereLight(R.hemi[0], R.hemi[1], R.hemi[2]));
   const sun = new THREE.DirectionalLight(R.sun, R.sunI); sun.position.copy(sunDir).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.set(lite ? 1536 : 4096, lite ? 1536 : 4096); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 140 }); sun.shadow.bias = -.0003; sun.shadow.normalBias = .02; scene.add(sun);
-  const back = new THREE.DirectionalLight(R.rim, R.rimI); back.position.set(-sunDir.x * 30, 14, -sunDir.z * 30); scene.add(back);
+  const fill = new THREE.DirectionalLight(R.fill[0], R.fill[1]); fill.position.set(-8, 9, 30); scene.add(fill);   // a white board held up to the riders' faces, so no one is half in the dark
   scene.fog = new THREE.FogExp2(R.fog, R.fogD);
   { const dust = tex(128, 128, x => { const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,235,205,.5)'); q.addColorStop(1, 'rgba(255,235,205,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128); }); for (let i = 0; i < 10; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dust, color: R.dustCol, transparent: true, opacity: .03 + rng() * .05, depthWrite: false })); s.position.set((rng() - .5) * 11, .3 + rng() * .8, (rng() - .5) * 9 - 1.2); const k = 1.6 + rng() * 2.6; s.scale.set(k, k * .5, 1); g.add(s); } }
   return { g, sunDir, envScene, crowds: [ch], envI: R.envI, exposure: R.exposure };

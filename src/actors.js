@@ -9,12 +9,12 @@ export function matFor(tag, look) {
   const P = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ vertexColors: true, color: 0xffffff }, o));
   const gloss = look === 'bayonetta' ? 1 : 0;   // Bayonetta = glossier, sleeker; Frazetta = matte, earthy
   switch (tag) {
-    case 'hide': return P({ roughness: gloss ? .42 : .58, sheen: gloss ? .45 : .5, sheenRoughness: .4, sheenColor: new THREE.Color(gloss ? '#6a5a9a' : '#b06a40'), clearcoat: gloss ? .25 : .08, clearcoatRoughness: .5 });
+    case 'hide': return P({ roughness: gloss ? .42 : .58, sheen: gloss ? .45 : .5, sheenRoughness: .4, sheenColor: new THREE.Color(gloss ? '#8d857c' : '#b06a40'), clearcoat: gloss ? .25 : .08, clearcoatRoughness: .5 });
     case 'horn': return P({ roughness: .32, clearcoat: .5, clearcoatRoughness: .3 });
     case 'hoof': return P({ roughness: .35, clearcoat: .3 });
     case 'ear': return P({ roughness: .7 });
-    case 'hair': return P({ roughness: .5, sheen: .6, sheenRoughness: .4, sheenColor: new THREE.Color('#554466') });
-    case 'mane': return P({ roughness: .55, sheen: .55, sheenRoughness: .4, sheenColor: new THREE.Color('#4a4a66') });
+    case 'hair': return P({ roughness: .5, sheen: .6, sheenRoughness: .4, sheenColor: new THREE.Color('#4c4642') });
+    case 'mane': return P({ roughness: .55, sheen: .55, sheenRoughness: .4, sheenColor: new THREE.Color('#4a4644') });
     case 'skin': return P({ roughness: .48, sheen: .4, sheenRoughness: .4, sheenColor: new THREE.Color('#ff9a70') });
     case 'jacket': return P({ roughness: .45, clearcoat: .35, clearcoatRoughness: .35 });
     case 'denim': return P({ roughness: .92 });
