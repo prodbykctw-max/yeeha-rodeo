@@ -531,11 +531,11 @@ function step(dt) {
 // legs, tail and head of the horse; amp 0 = standing
 function gallop(trot, amp, T) { const pitch = S.pitch, roll = S.roll, tuck = (S.hop || 0) * 1.6;
   for (const [k, ph] of [['fL', 0], ['hR', 0], ['fR', Math.PI], ['hL', Math.PI]]) {
-    const lg = bull.legs[k]; lg.up.rotation.x = .55 * amp * Math.sin(trot + ph) * (lg.hind ? -1 : 1) - pitch * .3 - tuck * (lg.hind ? -.5 : .8);
+    const lg = bull.legs[k]; lg.up.rotation.x = amp * Math.sin(trot + ph) * (lg.hind ? -.42 : .50) - pitch * .3 - tuck * (lg.hind ? -.5 : .8);
     lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * amp * (lg.hind ? -.8 : .8);
   }
   bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) * (.3 + .7 * amp) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
-  bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) * (.3 + .7 * amp) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) * (.3 + .7 * amp) + roll * .4; }
+  bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) * (.3 + .7 * amp) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) * (.3 + .7 * amp) + roll * .4; bull.flex(T); }
 function throwRider() {
   S.over = true; S.hype = 1.3; sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);   // the words land when the body does
