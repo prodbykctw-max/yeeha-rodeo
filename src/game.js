@@ -3,7 +3,7 @@ import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
 import { solid as outside } from './solid.js';
 import { buildDust } from './dust.js';
-import { LITE, pack, idle, expect } from './data.js';
+import { LITE, pack, idle, expect, pictureAgain } from './data.js';
 import { clubReady, buildClub, buildMech, mirror, smile } from './stages.js';
 import { SMILE_ASPECT } from './smile.js';
 import { makeFall, makeHat } from './fall.js';
@@ -28,6 +28,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuff
 renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.debug.checkShaderErrors = MANUAL;   // reading back shader logs stalls the graphics chip, so only the tests do it
+renderer.domElement.addEventListener('webglcontextrestored', async () => { await pictureAgain(); for (const w of worlds.values()) if (w.env) { const old = w.env; w.env = null; lightWorld(w); old.dispose(); } });   // the light from the sky was lost with it: photograph it again
 const pm = new THREE.PMREMGenerator(renderer);
 // Shadow bodies: light stand-ins that are switched on only while the shadow is drawn.
 let shadowEvery = 1, shadowN = 0;
@@ -74,38 +75,62 @@ function freeWorld(w) {
   for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== PUFF && !v.userData.keep) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); if (w.env) w.env.dispose();
 }
 function getWorld(st, lk) { let w = worlds.get(wkey(st, lk)); if (!w) { w = makeWorld(st, lk); worlds.set(wkey(st, lk), w); } w.used = performance.now(); return w; }
-function trim(cur) { while (worlds.size > KEEP) { let o = null; const age = w => w.used - (w.st !== stageName ? 1e12 : 0); for (const [k, w] of worlds) if (w !== cur && w !== world && (!o || age(w) < age(o[1]))) o = [k, w]; if (!o) return; worlds.delete(o[0]); WS.delete(o[0]); freeWorld(o[1]); } }
-function getRider(nm) { if (!riders[nm]) { const r = riders[nm] = buildRider(look, LITE, nm); r.home = snap(r.root); } return riders[nm]; }
+function trim(cur) { while (worlds.size > KEEP) { let o = null; const age = w => w.used - (w.st !== stageName ? 1e12 : 0); for (const [k, w] of worlds) if (w !== cur && w !== world && (!o || age(w) < age(o[1]))) o = [k, w]; if (!o) return; worlds.delete(o[0]); WS.delete(o[0]); DONE.delete(o[0]); for (const nm of RIDERS) { const k = nm + '|' + o[0]; RS.delete(k); DONE.delete(k); } freeWorld(o[1]); } }
+function getRider(nm) { if (!riders[nm]) { const r = riders[nm] = buildRider(look, LITE, nm); r.lk = look; r.home = snap(r.root); } return riders[nm]; }
 const targeted = fn => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.comp.readBuffer); try { return fn(); } finally { renderer.setRenderTarget(was); } };   // same target as the real frame, or the shaders would be built twice
-// ---- getting things ready in small steps while something else is on the screen
+// ---- Getting things ready, in small steps, while something else is on the screen.
+// Whatever the player is waiting for goes first and at full speed (rush). Everything else steps aside until it is done, and stops for good the moment a ride starts.
+let rush = null, rested = 0, overAt = 0; const LATER = new Error('later'), DONE = new Set(), rkey = (nm, w) => nm + '|' + wkey(w.st, w.lk);
+const free = () => !window.__ok || ui === 'menu' || (ui === 'over' && performance.now() - overAt > 700);
+let creep = null;   // moves the rope along with every step that gets done
+const mine = k => !!rush && rush.includes(k);
+let hush = 0; addEventListener('pointerdown', () => { hush = performance.now() + 450; }, true);   // a finger on the screen: whatever is being done on the quiet stops and lets the answer through
+async function breathe(k) { while (!mine(k) && (rush || (window.__ok && performance.now() < hush))) await idle(30); if (performance.now() - rested > (rush ? 32 : 7)) { await idle(rush ? 0 : 7); rested = performance.now(); while (rush && !mine(k)) await idle(30); } if (!mine(k) && !free()) throw LATER; if (creep && mine(k)) { creep.p += (.95 - creep.p) * .05; if (creep.on()) window.__rope(creep.p); } }
+async function hurry(keys, go) { rush = keys; try { return await go(); } finally { if (rush === keys) rush = null; } }
+// A program the graphics chip has built once is never thrown away: building it again is the slowest thing there is.
+const keepPrograms = () => { for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } };
+const drawn = o => o.isMesh || o.isSprite || o.isPoints || o.isLine, straight = fn => fn();
 const mapsOf = root => { const s = new Set(); root.traverse(o => { for (const m of [].concat(o.material || [])) { for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture) s.add(t); } } }); return [...s]; };
 const tiny = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType });
-async function firstDraws(w, root, ok) {   // the first draw of anything costs extra: spend it on a tiny hidden picture, a few pieces at a time
-  for (const t of mapsOf(root)) { if (t.image && t.version > 0) renderer.initTexture(t); await idle(6); if (!ok()) return false; }
-  const all = [], ms = []; w.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isPoints) all.push(o); }); root.traverse(o => { if ((o.isMesh || o.isSprite) && !o.userData.shadowOnly) ms.push(o); });
-  for (let i = 0; i < ms.length; i += 10) { const part = new Set(ms.slice(i, i + 10)), was = all.map(o => [o.layers.mask, o.frustumCulled, o.visible]); all.forEach(o => { if (part.has(o)) { o.frustumCulled = false; o.visible = true; } else o.layers.mask = 0; });
-    setRim(w.lk, w.st, w.stageObj.sunDir); renderer.setRenderTarget(tiny); renderer.render(w.scene, cam); renderer.setRenderTarget(null); setRim(world.lk, world.st, world.stageObj.sunDir); all.forEach((o, k) => { [o.layers.mask, o.frustumCulled, o.visible] = was[k]; }); await idle(6); if (!ok()) return false; }
-  return true; }
-const RS = new Map();   // rider + stage + look -> promise that it is ready to show with no wait
-function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has(k)) RS.set(k, (async () => { await loadRider(nm); const r = getRider(nm), seated = r.root.parent; r.hull(); if (seated && seated !== w.mount && r === rider) return;   // the one on screen stays put
-    r.wear(w.lk); const built = targeted(() => renderer.compileAsync(r.root, cam, w.scene)); r.wear(look); await built; if (r === rider) return; r.wear(w.lk);
-    const spot = new THREE.Group(); spot.name = 'waiting'; spot.position.y = -500; w.scene.add(spot); if (r.root.parent) r.root.parent.remove(r.root); spot.add(r.root); r.root.updateMatrixWorld(true); await firstDraws(w, r.root, () => r !== rider); if (r.root.parent === spot) spot.remove(r.root); w.scene.remove(spot); r.wear(look); })().catch(x => { RS.delete(k); throw x; })); return RS.get(k); }
-const WS = new Map();
-function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { await (st === 'rodeo' ? Promise.all([horseReady(), rangeReady(lk)]) : clubReady()); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
-let warming = 0;
-async function warm() {   // while the menu is up: first the other two riders, then the other stage, then the other look for the stage that was picked
-  if (warming || MANUAL || q.get('nowarm')) return; warming = 1; const menu = () => ui === 'menu', key = () => stageName + look + who;
-  try { for (const nm of RIDERS) if (nm !== who && menu()) await readyRider(nm, world);
-    window.__ready = 'riders'; pack('sound', false).catch(() => {});
-    const st2 = stageName === 'club' ? 'rodeo' : 'club', lk2 = look === 'bayonetta' ? 'frazetta' : 'bayonetta', order = menuStep < 4 ? [[st2, look], [stageName, lk2]] : [[stageName, look], [stageName, lk2]];
-    for (const [st, lk] of order) { const k0 = key(); if (!menu()) break; const w = await readyWorld(st, lk); if (!w.done && menu() && world !== w) { w.done = await firstDraws(w, w.scene, () => menu() && world !== w); } if (menu() && w !== world) await readyRider(who, w); if (key() !== k0) break; }
-    window.__ready = 'all'; } catch (x) { console.warn(x); } warming = 0; }
+async function programs(root, w, k, hold = straight) {   // ask for them a few at a time, then wait until the chip says they are built. Nothing on the screen stops for it
+  const seen = new Set(), list = [], wait = []; hold(() => root.traverse(o => { if (!drawn(o) || !o.material || o.userData.shadowOnly) return; const g = o.geometry, id = [].concat(o.material).map(m => m.uuid).join() + !!o.isSkinnedMesh + !!o.isInstancedMesh + !!o.instanceColor + Object.keys(g.morphAttributes || {}).length + !!(g.attributes && g.attributes.color); if (!seen.has(id)) { seen.add(id); list.push(o); } }));
+  for (let i = 0; i < list.length; i += 3) { await breathe(k); const part = list.slice(i, i + 3); hold(() => { wait.push(targeted(() => renderer.compileAsync({ traverse: f => part.forEach(f), traverseVisible() {} }, cam, w.scene))); }); if (!mine(k)) await wait[wait.length - 1]; }   // in the quiet, never more than a handful waiting in line, or the picture on the screen has to stand behind them
+  await Promise.all(wait); keepPrograms(); }
+async function pictures(root, k, hold = straight) { for (const t of hold(() => mapsOf(root))) if (t.image && t.version > 0) { await breathe(k); if (t.image) renderer.initTexture(t); } }
+// The first draw with each program costs extra, a lot extra on a phone. So one piece for every program is drawn into a tiny hidden picture, one at a time. The rest only has to be handed over.
+const drewWith = new Set(), sort = (o, m, w) => { const p = renderer.properties.get(m).currentProgram; return (p ? p.id : m.uuid) + '|' + m.transparent + m.side + m.blending; }, shade = (o, w) => o.castShadow && 'shadow' + w.st + (w.st === 'rodeo' ? w.lk : '') + !!o.isSkinnedMesh + !!o.isInstancedMesh + Object.keys(o.geometry.morphAttributes || {}).length + (o.customDepthMaterial ? o.customDepthMaterial.uuid : '') + [].concat(o.material).map(m => m.alphaTest > 0 ? 'a' + m.side : m.side);
+const idsOf = (o, w) => { const ids = o.userData.shadowOnly ? [] : [].concat(o.material).map(m => sort(o, m, w)), sh = shade(o, w); if (sh) ids.push(sh); return ids; };
+const wasDrawn = w => { const had = w.drawn || (w.drawn = new WeakSet()); w.scene.traverseVisible(o => { if (drawn(o) && o.material) { had.add(o); for (const id of idsOf(o, w)) drewWith.add(id); } }); keepPrograms(); };   // a whole picture of this stage has just been on the screen
+async function firstDraws(w, root, k, hold = straight) { if (!window.__ok) return;   // the very first screen is drawn once, whole, behind the rope: small steps would only make it longer
+  const had = w.drawn || (w.drawn = new WeakSet()), first = [], rest = []; hold(() => root.traverse(o => { if (!drawn(o) || !o.material || had.has(o)) return; let fresh = false; for (const id of idsOf(o, w)) if (!drewWith.has(id)) { drewWith.add(id); fresh = true; } (fresh ? first : rest).push(o); }));
+  const draw = part => hold(() => { const was = []; w.scene.traverse(o => { if (!drawn(o)) return; was.push([o, o.layers.mask, o.frustumCulled, o.visible]); if (part.includes(o)) { o.frustumCulled = false; if (!o.userData.shadowOnly) o.visible = true; } else o.layers.mask = 0; });
+      setRim(w.lk, w.st, w.stageObj.sunDir); renderer.setRenderTarget(tiny); renderer.render(w.scene, cam); renderer.setRenderTarget(null); if (world) setRim(world.lk, world.st, world.stageObj.sunDir); for (const [o, m, f, v] of was) { o.layers.mask = m; o.frustumCulled = f; o.visible = v; } for (const o of part) had.add(o); if (w === world) shadowN = 0; });
+  try { for (let i = 0; i < first.length;) { await breathe(k); const n = mine(k) ? 3 : 1; draw(first.slice(i, i + n)); i += n; } } catch (x) { for (const o of first) if (!had.has(o)) { for (const m of [].concat(o.material)) drewWith.delete(sort(o, m, w)); drewWith.delete(shade(o, w)); } throw x; }
+  keepPrograms(); for (let i = 0; i < rest.length; i += 8) { if (mine(k)) return; await breathe(k); draw(rest.slice(i, i + 8)); } }   // somebody is waiting: the real picture does the rest
+const RS = new Map(), WS = new Map();   // rider + stage + look, and stage + look -> promise that it is ready to show with no wait
+function readyRider(nm, w) { const k = rkey(nm, w); if (RS.has(k)) return RS.get(k); const p = (async () => { await loadRider(nm); await breathe(k); const r = getRider(nm); await breathe(k); r.hull(); if (r === rider && w === world) { DONE.add(k); return; } await breathe(k);
+    // The rider may be on the screen in another stage right now. So for each small step he is lent to this one and handed back before the next picture is drawn.
+    const spot = new THREE.Group(); spot.name = 'waiting'; spot.position.y = -500; w.scene.add(spot); const hold = fn => { const home = r.root.parent, vis = r.root.visible, back = r.lk; if (back !== w.lk) r.wear(w.lk); r.root.visible = true; spot.add(r.root); try { return fn(); } finally { if (home) home.add(r.root); else spot.remove(r.root); r.root.visible = vis; if (back !== w.lk) r.wear(back); if (home) r.root.updateWorldMatrix(true, true); } };
+    try { await programs(r.root, w, k, hold); await pictures(r.root, k, hold); await firstDraws(w, r.root, k, hold); } finally { w.scene.remove(spot); } DONE.add(k); })(); RS.set(k, p); p.catch(() => RS.delete(k)); return p; }
+function readyWorld(st, lk) { const k = wkey(st, lk); if (WS.has(k)) return WS.get(k); const p = (async () => { await Promise.all([st === 'rodeo' ? Promise.all([horseReady(), rangeReady(lk)]) : clubReady(), peopleReady]); await breathe(k); const w = getWorld(st, lk); trim(w); await breathe(k); await programs(w.scene, w, k); await breathe(k); lightWorld(w); await pictures(w.scene, k); if (w !== world) await firstDraws(w, w.scene, k); DONE.add(k); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
+// A stage and the rider on it, now: both at once, because the graphics chip can build several programs side by side.
+const mounted = (st, lk) => hurry([wkey(st, lk), rkey(who, { st, lk })], async () => { await Promise.all([st === 'rodeo' ? Promise.all([horseReady(), rangeReady(lk)]) : clubReady(), peopleReady, loadRider(who)]); const w = getWorld(st, lk); await Promise.all([readyWorld(st, lk), readyRider(who, w)]); return w; });
+// Everything a player could tap next, nearest first.
+function nextUp() { const st2 = stageName === 'club' ? 'rodeo' : 'club', lk2 = look === 'bayonetta' ? 'frazetta' : 'bayonetta', i = RIDERS.indexOf(want || who), out = [], pick = STEPS[menuStep - 1], riders3 = () => { for (const d of [1, 2, 0]) { const nm = RIDERS[(i + d) % RIDERS.length]; out.push([rkey(nm, world), () => readyRider(nm, world)]); } }, stage = (st, lk) => { const nm = want || who, w = worlds.get(wkey(st, lk)); out.push([wkey(st, lk), () => readyWorld(st, lk)]); if (w) out.push([rkey(nm, w), () => readyRider(nm, w)]); };
+  if (ui === 'over') { stage(st2, look); riders3(); } else if (pick === 'look') { stage(stageName, look); stage(stageName, lk2); } else if (pick === 'stage') { stage(st2, look); stage(stageName, look); stage(stageName, lk2); stage(st2, lk2); } else { riders3(); stage(st2, look); stage(stageName, lk2); }
+  return out.find(([k]) => !DONE.has(k) && !BUSY.has(k)); }
+let warming = 0; const BUSY = new Set();
+async function warm() { if (warming || MANUAL || !world || q.get('nowarm')) return; warming = 1;
+  try { if (!DONE.has('tones')) { DONE.add('tones'); post.tones(tiny); keepPrograms(); }
+    // two at a time: while the graphics chip is building programs for one, the other gets its turn
+    const hand = async second => { for (let job; free() && (job = nextUp());) { if (second && !RIDERS.includes(job[0].split('|')[0])) { if (!BUSY.size) return; await idle(60); continue; }   // stages one at a time, so the likeliest one is never held up by the next
+      BUSY.add(job[0]); try { await job[1](); } finally { BUSY.delete(job[0]); } if (RIDERS.every(nm => DONE.has(rkey(nm, world)))) window.__ready = window.__ready || 'riders'; } }; const two = await Promise.allSettled([hand(false), hand(true)]), bad = two.find(r => r.status === 'rejected'); if (bad) throw bad.reason; if (free() && !nextUp()) window.__ready = 'all'; } catch (x) { if (x !== LATER) console.warn(x); } warming = 0; }
 let world = null;
 function buildWorld() {
   const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w);
   ({ scene, L, stageObj, mech, bull, mount } = w); window.__puffs = w.puffs;
-  const r = getRider(who); if (rider && rider !== r && rider.root.parent) rider.root.parent.remove(rider.root); rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
-  RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root); r.faceShade(w.st !== 'club' || who === 'chad');   /* one hard club spot under the chin reads as a smudge on the neck. His hat brim still shades his face */ r.solid = w.hard; r.limbs = w.bull ? [...[w.bull.legs.fL, w.bull.legs.fR].map(l => [l.up, l.lo]), ...w.bull.neck, ...[w.bull.legs.hL, w.bull.legs.hR].map(l => [l.up, l.lo])] : null;
+  const r = getRider(who); if (rider && rider !== r) { rider.root.visible = true; if (rider.root.parent) rider.root.parent.remove(rider.root); } rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
+  { const k = rkey(who, w); if (!RS.has(k)) RS.set(k, Promise.resolve()); DONE.add(k); } r.root.visible = true; putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root); r.faceShade(w.st !== 'club' || who === 'chad');   /* one hard club spot under the chin reads as a smudge on the neck. His hat brim still shades his face */ r.solid = w.hard; r.limbs = w.bull ? [...[w.bull.legs.fL, w.bull.legs.fR].map(l => [l.up, l.lo]), ...w.bull.neck, ...[w.bull.legs.hL, w.bull.legs.hR].map(l => [l.up, l.lo])] : null;
   document.body.classList.remove('thrown'); { const r0 = rider; setTimeout(() => r0.hull(), 500); }   // worked out ahead, so the throw itself never waits
   rider.reset(); for (const u of w.puffs) u.sp.visible = false; if (w.dust) w.dust.clear(); for (const h of HF) h.y = 9;
   renderer.toneMapping = stageName === 'club' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = stageObj.exposure ?? 1;   // the club burns neon on purpose; daylight is softer on skin
@@ -313,7 +338,7 @@ if (HAS_TOUCH) {   // iPhone: raw touch events still carry the finger's position
 function restart() { buildWorld(); }
 let paused = false;
 function setUi(u) {
-  ui = u; if (u !== 'menu') lift(0); if (u !== 'play') $('say').classList.remove('show');
+  ui = u; if (u === 'over') overAt = performance.now(); if (u !== 'menu') lift(0); if (u !== 'play') $('say').classList.remove('show');
   $('menu').classList.toggle('show', u === 'menu'); document.body.classList.toggle('inmenu', u === 'menu');
   $('overCard').classList.toggle('show', u === 'over');
   const inGame = (u === 'play' || u === 'count' || u === 'over');
@@ -336,33 +361,38 @@ function syncSegs() {
 // the arena announcer calls whoever is up. The band drops under him, and a new name cuts off the last one.
 let calls = null, calling = null; window.__called = [];
 function loadCalls() { if (calls || !AC) return calls; return calls = pack('voice', false).then(async p => { const o = {}; for (const k in p.meta.say) { const [at, n] = p.meta.say[k]; o[k] = await AC.decodeAudioData(p.bin.slice(p.at + at, p.at + at + n)); } return o; }).catch(() => null); }
-async function callName(nm) { if (!AC) return; const o = await loadCalls(); if (!o || !o[nm] || who !== nm || ui !== 'menu' || STEPS[menuStep - 1] !== 'who') return; const t = AC.currentTime + .05; if (calling) { try { calling.g.gain.setTargetAtTime(0, t, .03); calling.s.stop(t + .2); } catch (x) {} }
-  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = o[nm]; g.gain.value = 1.15; s.connect(g); g.connect(master); s.start(t); calling = { s, g }; window.__called.push(nm); if (musicG) { musicG.gain.cancelScheduledValues(t); musicG.gain.setTargetAtTime(.10, t, .05); musicG.gain.setTargetAtTime(MUSIC_VOL, t + Math.min(o[nm].duration, 1.4) + .3, .4); } }
+async function callName(nm) { if (!AC) return; const o = await loadCalls(); if (!o || !o[nm] || (want || who) !== nm || ui !== 'menu' || STEPS[menuStep - 1] !== 'who') return; const t = AC.currentTime + .05; if (calling) { try { calling.g.gain.setTargetAtTime(0, t, .03); calling.s.stop(t + .2); } catch (x) {} }
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = o[nm]; g.gain.value = 1.15; s.connect(g); g.connect(master); s.start(t); calling = { s, g }; window.__called.push(nm); if (musicG) { musicG.gain.cancelScheduledValues(t); musicG.gain.setTargetAtTime(.10, t, .05); musicG.gain.setTargetAtTime(MUSIC_VOL, t + Math.max(.6, o[nm].duration - .45), .3); } }
 const say = (his, hers) => who === 'chad' ? his : hers;
-const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, swapping = false;
-function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === who)); }
-async function setWho(step) { if (swapping || ui !== 'menu') return; swapping = true; const nw = RIDERS[(RIDERS.indexOf(who) + step + RIDERS.length) % RIDERS.length], slow = setTimeout(() => $('whoDots').classList.add('wait'), 200);
-  try { await readyRider(nw, world); who = nw; buildWorld(); whoDots(); nameTag(who); callName(who); } catch (x) { console.warn(x); } clearTimeout(slow); $('whoDots').classList.remove('wait'); swapping = false; }
+const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, want = null, pumping = null, nudge = null;
+function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === (want || who))); }
+// A tap answers at once: the name, the dot and the announcer change right away, and no tap is ever dropped. If that rider is still being saddled the seat is empty for a moment, then they are on.
+function setWho(step) { if (ui !== 'menu') return; hush = performance.now() + 450; want = RIDERS[(RIDERS.indexOf(want || who) + step + RIDERS.length) % RIDERS.length]; whoDots(); nameTag(want); callName(want); if (nudge) nudge(); if (!pumping) pumping = mountUp().finally(() => { pumping = null; }); }
+async function mountUp() { while (want && want !== who) { const nm = want, k = rkey(nm, world);
+    if (!DONE.has(k)) { const slow = setTimeout(() => { if (rider) rider.root.visible = false; $('whoDots').classList.add('wait'); }, 90); let bad = false; await Promise.race([hurry([k], () => readyRider(nm, world)).catch(x => { if (x !== LATER) console.warn(x); bad = true; }), new Promise(r => { nudge = r; })]); nudge = null; clearTimeout(slow); if (want !== nm) continue; if (bad) { want = null; nameTag(who); break; } if (!DONE.has(k)) continue; }   // tapped all the way round to the same rider: he is still not in, so keep waiting
+    who = nm; buildWorld(); }
+  want = null; if (rider) rider.root.visible = true; $('whoDots').classList.remove('wait'); whoDots(); }
 function showStep(n) { menuStep = n; picking = false; $('playBtn').style.display = n === 0 ? '' : 'none'; $('menu').classList.toggle('whoStep', STEPS[n - 1] === 'who'); whoDots();
-  document.querySelectorAll('#menu .segRow.pick').forEach(r => { r.classList.toggle('cur', n > 0 && r.dataset.k === STEPS[n - 1]); r.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); }); if (STEPS[n - 1] === 'who') { nameTag(who); callName(who); } }
+  document.querySelectorAll('#menu .segRow.pick').forEach(r => { r.classList.toggle('cur', n > 0 && r.dataset.k === STEPS[n - 1]); r.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); }); if (STEPS[n - 1] === 'who') { nameTag(want || who); callName(want || who); } }
 document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click', () => {
   initAudio(); const k = s.parentElement.dataset.k, v = s.dataset.v; if (!k || !v) return;
   if (s.closest('#menu')) { if (picking || ui !== 'menu' || k !== STEPS[menuStep - 1]) return; picking = true; s.classList.add('on');
     if (k === 'mode') mode = v; else if (k === 'stage') stageName = v; else if (k === 'look') look = v;
-    setTimeout(() => { if (menuStep < STEPS.length) showStep(menuStep + 1); else startRide(); }, 220); return; }
+    setTimeout(() => { if (menuStep < STEPS.length) showStep(menuStep + 1); else startRide(); }, 130); return; }
   if (k === 'mode' && v !== mode) { mode = v; buildWorld(); }
   else if ((k === 'stage' && v !== stageName) || (k === 'look' && v !== look)) { const st = k === 'stage' ? v : stageName, lk = k === 'look' ? v : look; if (starting) return; starting = true;
-    readyWorld(st, lk).then(w => readyRider(who, w)).catch(x => console.warn(x)).then(() => { starting = false; stageName = st; look = lk; buildWorld(); syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui); }); return; }
+    mounted(st, lk).catch(x => console.warn(x)).then(() => { starting = false; stageName = st; look = lk; buildWorld(); syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui); }); return; }
   else if (k === 'snd') { sndOn = v === 'on'; if (master) master.gain.value = sndOn ? .8 : 0; }
   syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui);
 }));
-let starting = false;
+let starting = false, covered = false;   // covered: the rope is in front of everything, so nothing behind it needs drawing
 function saddle() { const b = $('boot'); if (!b) return; b.style.display = ''; window.__rope(0); requestAnimationFrame(() => b.classList.remove('gone')); }
-async function saddled() { const b = $('boot'); if (!b) return; await window.__roped(); b.classList.add('gone'); setTimeout(() => { if (b.classList.contains('gone')) b.style.display = 'none'; }, 420); }
+async function saddled(under) { const b = $('boot'); if (!b) { if (under) under(); return; } await window.__roped(); if (under) under(); b.classList.add('gone'); setTimeout(() => { if (b.classList.contains('gone')) b.style.display = 'none'; }, 420); }
 async function startRide() {
-  initAudio(); if (starting) return; starting = true; let up = false; const slow = setTimeout(() => { up = true; saddle(); }, 220);
-  try { expect([...(stageName === 'rodeo' ? ['horse', 'range'] : ['club']), 'people', who], p => up && window.__rope(p * .7)); const w = await readyWorld(stageName, look); if (up) window.__rope(.85); await readyRider(who, w); } catch (x) { console.warn(x); } clearTimeout(slow); if (up) await saddled(); starting = false;
-  buildWorld(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
+  initAudio(); if (starting) return; starting = true; let up = false; const slow = setTimeout(() => { up = true; saddle(); setTimeout(() => { if (starting) covered = true; }, 380); }, 220);
+  try { expect([...(stageName === 'rodeo' ? ['horse', 'range'] : ['club']), 'people', who], p => up && window.__rope(p * .7)); if (pumping) await pumping; creep = { p: .7, on: () => up && window.__rope }; await mounted(stageName, look); } catch (x) { console.warn(x); } clearTimeout(slow); creep = null;
+  if (up) await saddled(() => { covered = false; buildWorld(); post.comp.render(); wasDrawn(world); }); else buildWorld(); starting = false;   // the first picture of a new stage is drawn while the rope still covers it
+  keepPrograms(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
   document.body.classList.add('counting'); banner('', mode === 'bull' ? say('SPIN HIM DIZZY. BUCK WHEN HE DIPS.', 'SPIN HER DIZZY. BUCK WHEN SHE DIPS.') : 'SWIPE WHERE THE ARROW POINTS');
   const seq = rides++ ? ['1', 'RIDE!'] : ['3', '2', '1', 'RIDE!'], go = seq.length - 1; let k = 0;   // the long count is only for the first ride. After that you are back on in a second
   const tick = () => {
@@ -382,7 +412,7 @@ $('whoNext').addEventListener('click', e => { e.stopPropagation(); initAudio(); 
   M_.addEventListener('touchend', e => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { haptic(); setWho(dx < 0 ? 1 : -1); } }, { passive: true }); }
 $('againBtn').addEventListener('click', startRide);
 $('ovMenu').addEventListener('click', () => { buildWorld(); setUi('menu'); });
-$('ovSwap').addEventListener('click', () => { stageName = stageName === 'club' ? 'rodeo' : 'club'; startRide(); });
+$('ovSwap').addEventListener('click', () => { if (starting) return; stageName = stageName === 'club' ? 'rodeo' : 'club'; startRide(); });
 $('gearBtn').addEventListener('click', () => { initAudio(); const open = !$('sheet').classList.contains('show'); $('sheet').classList.toggle('show', open); paused = open && ui === 'play'; if (open) banner('PAUSED', ''); else if (!S.over) banner('', ''); syncSegs(); });
 $('sheetClose').addEventListener('click', () => { $('sheet').classList.remove('show'); paused = false; if (!S.over) banner('', ''); });
 $('buckBtn').addEventListener('pointerdown', e => { e.stopPropagation(); initAudio(); if (ui === 'play' && mode === 'bull' && !paused) doBuck(); });
@@ -684,6 +714,7 @@ const pace = makePace(LITE ? [[() => { shadowEvery = 2; }, () => { shadowEvery =
 let lastT = performance.now(), acc = 0;
 const STEP = 1 / 60;
 function frame() {
+  if (covered) { requestAnimationFrame(frame); return; }
   const now = performance.now(); let dt = (now - lastT) / 1000; lastT = now;
   if (dt > .12) dt = .12; if (dt < 0) dt = 0;
   if (!MANUAL && !paused && (ui === 'play' || ui === 'over')) {
@@ -708,22 +739,24 @@ function frame() {
     WIND.value += dt; for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
   }
   drawTrail();
-  if (!MANUAL && !document.hidden) { if (warming || starting || swapping || paused) pace.calm(20); else pace.tick(now); }
+  if (!MANUAL && !document.hidden) { if (warming || starting || pumping || paused) pace.calm(20); else pace.tick(now); }
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); pace.calm(30); });
 const rope = p => window.__rope && window.__rope(p);
+// The moment the menu's own files are in, everything else starts coming down too, the riders first. Nobody should wait for a download they could have had already.
+async function ahead() { const get = l => Promise.all(l.map(n => pack(n[0], n[1]).catch(() => {}))); await get(RIDERS.map(n => [n])); await get(stageName === 'club' ? [['range'], ['horse']] : [['club']]); await get([['voice', false], ['sound', false]]); }
 (async () => {   // the menu opens as soon as one stage and one rider are ready; the rest arrives behind it
   const all = MANUAL || q.get('play') === '1'; setCam();
   expect(['people', who, 'laya', ...(stageName === 'rodeo' || all ? ['horse', 'range'] : []), ...(stageName === 'club' || all ? ['club'] : []), ...(all ? RIDERS : [])], p => rope(.04 + .66 * p));   // the rope grows with the bytes that have really arrived
-  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, stageName === 'rodeo' || all ? rangeReady(look) : 0, stageName === 'club' || all ? clubReady() : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(.72); await idle(16);
-  if (MANUAL) buildWorld(); else { const w = await readyWorld(stageName, look); rope(.86); await idle(30); const r = getRider(who); r.wear(look); await targeted(() => renderer.compileAsync(r.root, cam, w.scene)); rope(.95); await idle(30); buildWorld(); post.comp.render(); }
+  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, stageName === 'rodeo' || all ? rangeReady(look) : 0, stageName === 'club' || all ? clubReady() : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(.72); if (!all) ahead(); await idle(16);
+  if (MANUAL) buildWorld(); else { creep = { p: .72, on: () => window.__rope }; await mounted(stageName, look); creep = null; rope(.95); await idle(30); buildWorld(); post.comp.render(); wasDrawn(world); }
   if (all) { ui = 'play'; setUi('play'); } else setUi('menu'); frame(); await saddled();
-  window.__ok = true; setInterval(() => { if (ui === 'menu') warm(); }, 700);
+  window.__ok = true; warm(); setInterval(warm, 250);
 })();
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); drawTrail(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
-window.__info = () => renderer.info.render; window.__gl = renderer; Object.defineProperty(window, '__post', { get: () => post }); window.__pace = () => [pace.level, +pace.ms.toFixed(1), renderer.getPixelRatio()]; window.__scn = () => scene; window.__warm = () => [window.__ready, [...worlds.values()].map(w => w.st + '|' + w.lk + (w.done ? ' ready' : '')).join(), [...RS.keys()].join()];
+window.__info = () => renderer.info.render; window.__gl = renderer; Object.defineProperty(window, '__post', { get: () => post }); window.__up = () => rider && rider.root.visible && rider.root.parent && !pumping ? who : null; window.__pace = () => [pace.level, +pace.ms.toFixed(1), renderer.getPixelRatio()]; window.__scn = () => scene; window.__warm = () => [window.__ready, [...worlds.values()].map(w => w.st + '|' + w.lk + (w.done ? ' ready' : '')).join(), [...RS.keys()].join()];
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });
 window.__neon = (b, dt, gear, n = 1) => { stageObj.neon.lay(W > H); for (let i = 0; i < n; i++) stageObj.neon.tick(b + i * dt / .48, dt, gear); }; window.__neonHit = k => stageObj.neon.hit(k); window.__neonLevels = () => Array.from(stageObj.neon.levels);
 window.__doTrick = doTrick; window.__fresh = () => { rookie = 0; }; window.__unlockTrick = t => trickUnlock(t);

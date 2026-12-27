@@ -8,6 +8,8 @@ export const FX = { maps: want('maps'), ao: want('ao'), rim: want('rim'), dust: 
 const CAP = 'vec3 capped(vec3 c) { return vec3(c.r < 64. ? max(c.r, 0.) : 64., c.g < 64. ? max(c.g, 0.) : 64., c.b < 64. ? max(c.b, 0.) : 64.); }';
 export const capped = CAP;
 THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( outgoingLight.r < 64. ? max( outgoingLight.r, 0. ) : 64., outgoingLight.g < 64. ? max( outgoingLight.g, 0. ) : 64., outgoingLight.b < 64. ? max( outgoingLight.b, 0. ) : 64., diffuseColor.a );');
+// A lamp that is switched off costs nothing: the check is made once for the whole picture, not worked out for every pixel.
+{ const C = THREE.ShaderChunk, a = C.lights_fragment_begin, i = a.indexOf('getSpotLightInfo('), j = a.indexOf('RE_Direct(', i), e = a.indexOf(';', j) + 1; if (i > 0 && j > i) C.lights_fragment_begin = a.slice(0, i) + 'if ( spotLight.color.r + spotLight.color.g + spotLight.color.b > 0. ) { ' + a.slice(i, e) + ' }' + a.slice(e); else console.warn('spot lamps are not skipped'); }
 export const RIM = { col: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) } };
 
 // ---- tiling grain textures: R,G = normal, B = height (0..1), A = roughness offset (.5 = none). Made once, on first use. ----
