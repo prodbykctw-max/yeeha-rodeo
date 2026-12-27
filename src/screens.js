@@ -67,7 +67,8 @@ export const CSS = `
   #trickCue.show{opacity:1}
   #banner{position:absolute;top:33%;left:0;right:0;text-align:center;font-size:min(13vw,88px);line-height:1;opacity:0;transform:scale(.86) rotate(-1.200deg);transition:opacity .2s,transform .25s cubic-bezier(.2,1.500,.4,1)}
   #banner.show{opacity:1;transform:scale(1) rotate(-1.200deg)}
-  #sub{position:absolute;top:56%;left:0;right:0;text-align:center;font-size:24px;line-height:1.1;opacity:0;transition:opacity .3s,transform .16s}
+  #dot.hot{filter:drop-shadow(1px 3px 2px rgba(0,0,0,.6)) sepia(1) saturate(5) hue-rotate(-32deg) brightness(.82)}
+  #sub{position:absolute;top:66%;left:0;right:0;text-align:center;font-size:24px;line-height:1.1;opacity:0;transition:opacity .3s,transform .16s}
   #sub.show{opacity:1}#sub.pop{transform:scale(1.14)}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 70px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 80px + min(14vw,76px))}
@@ -125,7 +126,7 @@ export const CSS = `
   #overCard .ln{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1.500px solid var(--ink);padding:0 1px 5px}
   #ovLbl{font-size:23px;line-height:1.05;max-width:55%}
   #ovTime{font-size:52px;line-height:.84}
-  #ovStamp{position:absolute !important;left:74px;top:25px;padding:4px 8px 3px;border:2.500px solid #a5281d;color:#a5281d;font-size:16px;line-height:1;transform:rotate(-8deg);display:none}
+  #ovStamp{position:absolute;left:50%;top:-17px;margin-left:-58px;padding:5px 11px 4px;border:3px solid #a5281d;background:#e5d9b8;color:#a5281d;font-size:19px;line-height:1;transform:rotate(-5deg);display:none}
   #ovStamp.show{display:block}
   #againBtn{width:100%;height:74px;font-size:27px;margin:14px 0 6px;transform:rotate(.4deg);filter:none}
   .segRow{display:flex;gap:4px;pointer-events:auto}

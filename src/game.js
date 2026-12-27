@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
 import { LITE, pack, idle, expect } from './data.js';
-import { buildClub, buildMech, mirror } from './stages.js';
+import { clubReady, buildClub, buildMech, mirror } from './stages.js';
 import { makeFall, makeHat } from './fall.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
@@ -87,7 +87,7 @@ function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has
     r.wear(w.lk); const built = targeted(() => renderer.compileAsync(r.root, cam, w.scene)); r.wear(look); await built; if (r === rider) return; r.wear(w.lk);
     const spot = new THREE.Group(); spot.position.y = -500; w.scene.add(spot); if (r.root.parent) r.root.parent.remove(r.root); spot.add(r.root); r.root.updateMatrixWorld(true); await firstDraws(w, r.root, () => r !== rider); if (r.root.parent === spot) spot.remove(r.root); w.scene.remove(spot); r.wear(look); })().catch(x => { RS.delete(k); throw x; })); return RS.get(k); }
 const WS = new Map();
-function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { if (st === 'rodeo') await Promise.all([horseReady(), rangeReady(lk)]); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
+function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { await (st === 'rodeo' ? Promise.all([horseReady(), rangeReady(lk)]) : clubReady()); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
 let warming = 0;
 async function warm() {   // while the menu is up: first the other two riders, then the other stage, then the other look for the stage that was picked
   if (warming || MANUAL || q.get('nowarm')) return; warming = 1; const menu = () => ui === 'menu', key = () => stageName + look + who;
@@ -341,14 +341,14 @@ function saddle() { const b = $('boot'); if (!b) return; b.style.display = ''; w
 async function saddled() { const b = $('boot'); if (!b) return; await window.__roped(); b.classList.add('gone'); setTimeout(() => { if (b.classList.contains('gone')) b.style.display = 'none'; }, 420); }
 async function startRide() {
   initAudio(); if (starting) return; starting = true; let up = false; const slow = setTimeout(() => { up = true; saddle(); }, 220);
-  try { expect([...(stageName === 'rodeo' ? ['horse', 'range'] : []), 'people', who], p => up && window.__rope(p * .7)); const w = await readyWorld(stageName, look); if (up) window.__rope(.85); await readyRider(who, w); } catch (x) { console.warn(x); } clearTimeout(slow); if (up) await saddled(); starting = false;
+  try { expect([...(stageName === 'rodeo' ? ['horse', 'range'] : ['club']), 'people', who], p => up && window.__rope(p * .7)); const w = await readyWorld(stageName, look); if (up) window.__rope(.85); await readyRider(who, w); } catch (x) { console.warn(x); } clearTimeout(slow); if (up) await saddled(); starting = false;
   buildWorld(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
   banner('', mode === 'bull' ? say('Spin him dizzy. Buck when he dips.', 'Spin her dizzy. Buck when she dips.') : 'Lean where the arrow points');
   const seq = ['3', '2', '1', 'Ride!']; let k = 0;
   const tick = () => {
     if (ui !== 'count') return;
     if (k >= seq.length) { $('count').textContent = ''; banner('', ''); setUi('play'); return; }
-    const c = $('count'); c.textContent = seq[k]; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+    const c = $('count'); c.textContent = seq[k]; c.style.fontSize = k < 3 ? '' : fitted(seq[k], W * .86, Math.min(H * .34, 200)) + 'px'; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
     if (k < 3) sThud(false); else { sCheer(.7); sWhoosh(); }
     k++; setTimeout(tick, k === 4 ? 450 : 620);
   };
@@ -597,7 +597,7 @@ function fallStep(dt) {
     S.gait += dt * (4 + 7 * run); gallop(S.gait, run, S.t + f); }
   (mech || bull).root.updateMatrixWorld(true);
   S.body.update(dt); if (S.lid) S.lid.update(dt); const g = S.body.landed;
-  rider.limp(dt, g < 0 ? { yell: 1, brow: .5 } : g < 1.1 ? { grit: 1 } : { smile: .55, grit: .12 }, ground);
+  rider.limp(dt, g < 0 ? { yell: 1, brow: .5 } : g < 1.1 ? { grit: 1 } : { smile: .55, grit: .12 }, ground, g < 0 ? 0 : Math.min(1, g * 1.6));
   // the camera turns to the rider and keeps the whole body above the score card
   const c = S.body.center(sA), port = W < H, D = port ? 4.7 : 4.3; c.y = Math.max(.25, Math.min(c.y, 2)); if (!S.fc.l) S.fc.l = new THREE.Vector3(stageName === 'club' ? 0 : S.px, 1.4, stageName === 'club' ? 0 : S.pz);
   const an = stageName === 'club' ? S.fca - S.fside * .25 : S.fh + Math.PI, goal = sB.set(c.x + Math.sin(an) * D, port ? 2.35 : 2.0, c.z + Math.cos(an) * D), k = Math.min(1, dt * (1.2 + 2.6 * Math.min(1, f * 1.6)));
@@ -611,7 +611,7 @@ function updHud() {
   $('best').textContent = mode === 'bull' ? (S.bestThrow ? 'Best throw ' + S.bestThrow.toFixed(1) + 's' : '') : (S.best > 0 ? 'Best ' + S.best.toFixed(1) + 's' : '');
   $('grip').style.width = ((mode === 'bull' ? S.herGrip : S.grip) * 100).toFixed(0) + '%';
   if (mode === 'bull') $('stam').style.width = (S.stam * 100).toFixed(0) + '%';
-  else { const r = Math.min(1, Math.hypot(S.bx, S.bf)); $('dot').style.transform = 'translate(' + (S.bx * 40).toFixed(1) + 'px,' + (S.bf * 40).toFixed(1) + 'px)'; $('dot').style.background = r > .72 ? 'radial-gradient(circle at 35% 30%,#ffb0a0,#ff4a3a 60%,#901010)' : ''; }
+  else { const r = Math.min(1, Math.hypot(S.bx, S.bf)); $('dot').style.transform = 'translate(' + (S.bx * 40).toFixed(1) + 'px,' + (S.bf * 40).toFixed(1) + 'px)'; $('dot').classList.toggle('hot', r > .72); }
 }
 // ---------- camera ----------
 function camStep() {
@@ -659,8 +659,8 @@ addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || 
 const rope = p => window.__rope && window.__rope(p);
 (async () => {   // the menu opens as soon as one stage and one rider are ready; the rest arrives behind it
   const all = MANUAL || q.get('play') === '1'; setCam();
-  expect(['people', who, 'laya', ...(stageName === 'rodeo' || all ? ['horse', 'range'] : []), ...(all ? RIDERS : [])], p => rope(.04 + .66 * p));   // the rope grows with the bytes that have really arrived
-  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, stageName === 'rodeo' || all ? rangeReady(look) : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(.72); await idle(16);
+  expect(['people', who, 'laya', ...(stageName === 'rodeo' || all ? ['horse', 'range'] : []), ...(stageName === 'club' || all ? ['club'] : []), ...(all ? RIDERS : [])], p => rope(.04 + .66 * p));   // the rope grows with the bytes that have really arrived
+  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, stageName === 'rodeo' || all ? rangeReady(look) : 0, stageName === 'club' || all ? clubReady() : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(.72); await idle(16);
   if (MANUAL) buildWorld(); else { const w = await readyWorld(stageName, look); rope(.86); await idle(30); const r = getRider(who); r.wear(look); await targeted(() => renderer.compileAsync(r.root, cam, w.scene)); rope(.95); await idle(30); buildWorld(); post.comp.render(); }
   if (all) { ui = 'play'; setUi('play'); } else setUi('menu'); frame(); await saddled();
   window.__ok = true; setInterval(() => { if (ui === 'menu') warm(); }, 700);
