@@ -283,7 +283,7 @@ function buildWorld() {
   $('gripWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('barLbl').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('puck').style.display = mode === 'ride' && ui === 'play' ? 'block' : 'none'; $('buckBtn').style.display = mode === 'bull' && ui === 'play' ? 'flex' : 'none'; $('cue').className = '';
-  $('tip').textContent = mode === 'bull' ? 'drag spins her. buck on the dip.' : 'lean where the arrow points';
+  $('barLbl').textContent = say('HIS GRIP', 'HER GRIP'); $('tip').textContent = mode === 'bull' ? say('drag spins him. buck on the dip.', 'drag spins her. buck on the dip.') : 'lean where the arrow points';
   banner('', ''); updHud();
 }
 function setCam() { if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (!post) post = makePost(renderer, new THREE.Scene(), cam, Math.round(W * px), Math.round(H * px), LITE); }
@@ -480,6 +480,7 @@ function syncSegs() {
     row.querySelectorAll('.seg').forEach(s => { if (s.dataset.v) s.classList.toggle('on', s.dataset.v === cur); });
   });
 }
+const say = (his, hers) => who === 'chad' ? his : hers;
 const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, swapping = false;
 function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === who)); }
 async function setWho(step) { if (swapping || ui !== 'menu') return; swapping = true; const nw = RIDERS[(RIDERS.indexOf(who) + step + RIDERS.length) % RIDERS.length], slow = setTimeout(() => $('whoDots').classList.add('wait'), 200);
@@ -502,7 +503,7 @@ async function startRide() {
   initAudio(); if (starting) return; starting = true; const slow = setTimeout(() => { $('sub').textContent = 'SADDLING UP'; $('sub').classList.add('show'); }, 250);
   try { const w = await readyWorld(stageName, look); await readyRider(who, w); } catch (x) { console.warn(x); } clearTimeout(slow); starting = false;
   buildWorld(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
-  banner('', mode === 'bull' ? 'SPIN HER DIZZY. BUCK WHEN SHE DIPS.' : 'LEAN WHERE THE ARROW POINTS');
+  banner('', mode === 'bull' ? say('SPIN HIM DIZZY. BUCK WHEN HE DIPS.', 'SPIN HER DIZZY. BUCK WHEN SHE DIPS.') : 'LEAN WHERE THE ARROW POINTS');
   const seq = ['3', '2', '1', 'RIDE!']; let k = 0;
   const tick = () => {
     if (ui !== 'count') return;
@@ -695,7 +696,7 @@ function step(dt) {
 function throwRider() {
   S.over = true; S.hype = 1.3; sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);
-  banner('YEEHA!', 'THREW HER IN ' + S.ride.toFixed(1) + 's'); showOver(S.ride);
+  banner('YEEHA!', say('THREW HIM IN ', 'THREW HER IN ') + S.ride.toFixed(1) + 's'); showOver(S.ride);
 }
 function detachRider(kick) {
   const wp = new THREE.Vector3(); rider.root.getWorldPosition(wp); const wq = new THREE.Quaternion(); rider.root.getWorldQuaternion(wq);
@@ -705,7 +706,7 @@ function detachRider(kick) {
 }
 function showOver(t) {
   $('ovTime').textContent = t.toFixed(1) + 's';
-  $('ovLbl').textContent = (mode === 'bull' ? 'THREW HER IN' : (S.t >= 8 ? 'QUALIFIED RIDE' : 'THIS RIDE')) + (S.tricks ? '. ' + S.tricks + (S.tricks > 1 ? ' TRICKS' : ' TRICK') : '');
+  $('ovLbl').textContent = (mode === 'bull' ? say('THREW HIM IN', 'THREW HER IN') : (S.t >= 8 ? 'QUALIFIED RIDE' : 'THIS RIDE')) + (S.tricks ? '. ' + S.tricks + (S.tricks > 1 ? ' TRICKS' : ' TRICK') : '');
   trickCue(false);
   setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1300);
 }
@@ -802,7 +803,7 @@ window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x
 window.__unlockTrick = t => trickUnlock(t);
 window.__rb = () => { const o = {}, v = new THREE.Vector3(); rider.root.updateWorldMatrix(true, true); for (const n of ['hips', 'head', 'handL', 'handR', 'footL', 'footR', 'shinL']) { rider.bones[n].getWorldPosition(v); o[n] = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; } rider.root.parent.getWorldPosition(v); o.mount = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return o; };
 window.__state = () => ({ t: +S.t.toFixed(2), gear: S.gear, grip: +S.grip.toFixed(3), herGrip: +S.herGrip.toFixed(3), stam: +S.stam.toFixed(2), ride: +S.ride.toFixed(2), bal: +Math.hypot(S.bx, S.bf).toFixed(3), over: S.over, stage: stageName, look, mode, streak: S.streak, bstreak: S.bstreak, ready: S.trickReady, trick: S.trick ? S.trick.n : '', tricks: S.tricks, bonus: S.bonus });
-window.__buck = doBuck;
+window.__buck = doBuck; window.__leftovers = () => { const o = []; for (const k in riders) if (k !== who) riders[k].root.traverse(x => { let p = x; while (p.parent) p = p.parent; if (x.isMesh && p === scene && p !== riders[k].root) o.push(k + ':' + x.name); }); scene.traverse(x => { if (x.isMesh && x.name === 'locks') { let p = x; while (p && p !== rider.root) p = p.parent; if (!p) o.push('loose hair'); } }); let n = 0; scene.traverse(x => { if (x.isMesh) n++; }); return { who, stage: stageName, look, arm: ui === 'menu' ? +(Math.abs(rider.armHat.rotation.x) + Math.abs(rider.armHat.rotation.z) + Math.abs(rider.torso.rotation.y) + Math.abs(rider.root.rotation.x) + Math.abs(rider.root.rotation.z)).toFixed(3) : 0, left: o, meshes: n, hair: !!scene.getObjectByName('locks') }; };   // for tools/test/swap.mjs
 window.__pitch = () => S.pitch;
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
