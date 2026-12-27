@@ -36,7 +36,7 @@ export function buildBull(look) {
     stand();
     const t = tail.rotation; lag[0] += (t.x - lag[0]) * .16; lag[1] += (t.z - lag[1]) * .16; lag[2] += (lag[0] - lag[2]) * .16; lag[3] += (lag[1] - lag[3]) * .16; B.tail.rotation.set(t.x * .75, 0, t.z * .6); B.tail2.rotation.set(lag[0] * .55 - .1, 0, lag[1] * .8); B.tail3.rotation.set(lag[2] * .45 - .1, 0, lag[3] * .9);
     const y = body.position.y - Math.sin(body.rotation.x) * 1.1, x = body.rotation.z + a.z * .5, k = (v, m) => Math.max(-m, Math.min(m, v)); fy += (k((y0 - y) * 60 * .34, 1.1) - fy) * .22; fx += (k((x - x0) * 60 * .5, .8) - fx) * .2; y0 = y; x0 = x; FLY.uFly.value.set(fx, Math.max(-.1, fy), -.12 * Math.abs(fy)); FLY.uHT.value = T; };
-  flex(0); return { root, body, head, legs, tail, seat, flex };
+  flex(0); return { root, body, head, legs, tail, seat, flex, neck: [[B.neckB, B.head], [B.neckA, B.neckB, .38]] };
 }
 
 // bareback rigging: a wide strap round the horse behind the front legs, a stiff leather plate over the withers, and the handle on top

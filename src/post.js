@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { capped } from './detail.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -34,7 +35,7 @@ class Lens extends Pass {
 export function makePost(renderer, scene, camera, W, Hh, lite) {
   const rt = new THREE.WebGLRenderTarget(W, Hh, { type: THREE.HalfFloatType, samples: lite ? 0 : 4, ...(lite ? {} : { depthTexture: new THREE.DepthTexture(W, Hh, THREE.UnsignedIntType) }) });
   const comp = new EffectComposer(renderer, rt); comp.setSize(W, Hh);
-  const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(W, Hh), 0, 0, 0); comp.addPass(rp); comp.addPass(bloom);
+  const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(W, Hh), 0, 0, 0); comp.addPass(rp); comp.addPass(bloom); { const h = bloom.materialHighPassFilter; h.fragmentShader = h.fragmentShader.replace('void main()', capped + '\nvoid main()').replace('float v = luminance', 'texel.rgb = capped(texel.rgb); float v = luminance'); if (!h.fragmentShader.includes('texel.rgb = capped')) console.warn('glow pass is not guarded'); h.needsUpdate = true; }   // a second guard, for anything drawn by a shader of its own
   let bokeh = { enabled: false, uniforms: { focus: { value: 6 }, aperture: { value: 0 }, maxblur: { value: 0 } } };
   if (!lite) { bokeh = new Lens(camera); comp.addPass(bokeh); }
   comp.addPass(new OutputPass());
