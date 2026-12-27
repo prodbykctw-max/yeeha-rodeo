@@ -1,14 +1,14 @@
 // The outdoor arena. The land and sky all around are real places, photographed (Poly Haven, CC0). What we ride in is built: dirt, pipe panels, bleachers under a tin roof, chutes, poles, field grass.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pack } from './data.js';
+import { pack, LITE } from './data.js';
 import { crowd } from './crowd.js';
 import { SMILE_ASPECT } from './smile.js';
 import { LOGO_ASPECT } from './brand.js';
 import { tex, onLogo, onSmile, logoIm, smile } from './stages.js';
 let ME = null, FILES = null, job = null; const T = {}, late = {};
 const open = k => late[k] || (late[k] = (async () => { const [at, n] = ME.tex[k], im = new Image(), u = URL.createObjectURL(new Blob([new Uint8Array(FILES.bin, FILES.at + at, n)], { type: 'image/webp' })); im.src = u; await im.decode(); URL.revokeObjectURL(u); const t = new THREE.Texture(im), place = k === 'day' || k === 'dusk';
-  if (place) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; } else t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = place ? 2 : 8; if (k.endsWith('_d') || k === 'brush') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; t.needsUpdate = true; T[k] = t; })());
+  if (place) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; } else t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = place || LITE ? 2 : 8; if (k.endsWith('_d') || k === 'brush') t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; t.needsUpdate = true; T[k] = t; })());
 const PLACE = { bayonetta: 'day', frazetta: 'dusk' };
 export const rangeReady = look => (job || (job = (async () => { [FILES] = await Promise.all([pack('range'), document.fonts.load('40px Ultra'), document.fonts.load('40px Gothic')]); ME = FILES.meta; await Promise.all(Object.keys(ME.tex).filter(k => k !== 'day' && k !== 'dusk').map(open)); })())).then(() => open(PLACE[look]));
 
@@ -27,9 +27,9 @@ export function rodeo(scene, L, rng, lite) {
 
   // ---- ground: churned arena dirt, then dry field grass, then the photograph takes over far out
   const gm = new THREE.MeshStandardMaterial({ map: T.dirt_d, normalMap: T.dirt_n, normalScale: new THREE.Vector2(1.15, 1.15), roughness: 1, color: R.dirtTint, fog: false });
-  gm.onBeforeCompile = s => { Object.assign(s.uniforms, PU, { tG: { value: T.grass_d }, uG: { value: new THREE.Color(R.grassTint) } });
+  gm.onBeforeCompile = s => { Object.assign(s.uniforms, PU, { tN: { value: soft2() }, tG: { value: T.grass_d }, uG: { value: new THREE.Color(R.grassTint) } });
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tG; uniform vec3 uG; float fieldK, far0;\nfloat h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\n' + PANO + '\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tG; uniform vec3 uG; float fieldK, far0;\nuniform sampler2D tN; float n2(vec2 p) { return texture2D(tN, p * .015625).r; }\n' + PANO + '\n' + s.fragmentShader
       .replace('#include <map_fragment>', `{ vec2 q = vW.xz; float r = length(q), big = n2(q * .21) * .6 + n2(q * .67 + 7.) * .4; vec3 a = texture2D(map, vMapUv).rgb, b = texture2D(map, mat2(.8, .6, -.6, .8) * q * .131).rgb, d = mix(a, b, .25 + .5 * smoothstep(.35, .65, n2(q * .33 + 3.)));
         float track = smoothstep(9., 4., abs(r - 13.)) * .10; d *= (.80 + .42 * big) * (1. - track);
         vec3 f = texture2D(tG, q * .19).rgb, f2 = texture2D(tG, mat2(.6, .8, -.8, .6) * q * .047).rgb; f = f * (.55 + .9 * f2.g / .35 * .5) * uG * (.75 + .5 * n2(q * .11 + 11.));
@@ -97,3 +97,5 @@ export function rodeo(scene, L, rng, lite) {
   return { g, sunDir, envScene, crowds: [ch], envI: R.envI, exposure: R.exposure };
 }
 export const WIND = { value: 0 };
+// soft random patches, worked out once and read from a small picture: far cheaper than working them out for every dot on the screen
+let S2 = null; function soft2() { if (S2) return S2; const n = 64, k = 4, m = n * k, R = new Float32Array(n * n), D = new Uint8Array(m * m * 4); for (let i = 0, s = 77; i < R.length; i++) { s = (s * 16807) % 2147483647; R[i] = s / 2147483647; } const e = t => t * t * (3 - 2 * t); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const u = x / k, v = y / k, a = Math.floor(u), b = Math.floor(v), f = e(u - a), g = e(v - b), c = (a + 1) % n, d = (b + 1) % n, q = (R[b * n + a] * (1 - f) + R[b * n + c] * f) * (1 - g) + (R[d * n + a] * (1 - f) + R[d * n + c] * f) * g, o = (y * m + x) * 4; D[o] = D[o + 1] = D[o + 2] = q * 255; D[o + 3] = 255; } S2 = new THREE.DataTexture(D, m, m); S2.wrapS = S2.wrapT = THREE.RepeatWrapping; S2.magFilter = THREE.LinearFilter; S2.minFilter = THREE.LinearMipmapLinearFilter; S2.generateMipmaps = true; S2.userData.keep = true; S2.needsUpdate = true; return S2; }
