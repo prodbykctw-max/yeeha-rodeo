@@ -105,7 +105,7 @@ function buildWorld() {
   const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w);
   ({ scene, L, stageObj, mech, bull, mount } = w); window.__puffs = w.puffs;
   const r = getRider(who); if (rider && rider !== r && rider.root.parent) rider.root.parent.remove(rider.root); rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
-  RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root); r.solid = w.hard; r.limbs = w.bull ? [...[w.bull.legs.fL, w.bull.legs.fR].map(l => [l.up, l.lo]), ...w.bull.neck, ...[w.bull.legs.hL, w.bull.legs.hR].map(l => [l.up, l.lo])] : null;
+  RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root); r.faceShade(w.st !== 'club' || who === 'chad');   /* one hard club spot under the chin reads as a smudge on the neck. His hat brim still shades his face */ r.solid = w.hard; r.limbs = w.bull ? [...[w.bull.legs.fL, w.bull.legs.fR].map(l => [l.up, l.lo]), ...w.bull.neck, ...[w.bull.legs.hL, w.bull.legs.hR].map(l => [l.up, l.lo])] : null;
   document.body.classList.remove('thrown'); { const r0 = rider; setTimeout(() => r0.hull(), 500); }   // worked out ahead, so the throw itself never waits
   rider.reset(); for (const u of w.puffs) u.sp.visible = false; if (w.dust) w.dust.clear(); for (const h of HF) h.y = 9;
   renderer.toneMapping = stageName === 'club' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = stageObj.exposure ?? 1;   // the club burns neon on purpose; daylight is softer on skin
@@ -447,7 +447,7 @@ function trickBody(n, k, u) {   // runs after the lean is set on the rider's roo
 // where the camera goes for each big moment: how close, how high, what it looks at, how far around the horse, and a slow pan
 const SHOTS = { kiss: { r: 2.75, y: 1.9, at: 1.66, side: 1.42, face: Math.PI / 2, turn: true }, kick: { r: 3.7, y: 2.1, at: 1.34, side: 1.25, face: 1.2, pan: .1, back: .001, turn: true }, say: { r: 2.95, y: 1.95, at: 1.62, side: 1.42, face: Math.PI / 2, turn: true }, nohands: { r: 3.9, y: 1.55, at: 1.82, side: 1.15, face: .85, pan: .22 }, hatfan: { r: 3.8, y: 1.6, at: 1.85, side: 1.15, face: .8, pan: -.2 }, layback: { r: 3.9, y: 2.25, at: 1.55, side: 1.3, face: 1.25, pan: .3 }, spin: { r: 4.0, y: 1.5, at: 1.75, side: 1.0, face: .8, pan: -.5 }, scissor: { r: 4.0, y: 1.25, at: 1.6, side: 1.2, face: 1.05, pan: .3 }, handstand: { r: 4.7, y: 1.05, at: 2.05, side: 1.2, face: 1.0, pan: .35 }, flair: { r: 4.6, y: 1.3, at: 1.95, side: 1.2, face: 1.1, pan: -.4 }, q8: { r: 4.2, y: 1.6, at: 1.72, side: .5, pan: .15 } };
 const SEAT = 1.22, camP = new THREE.Vector3(), camYaw = () => .5 + .25 * Math.sin(S.t * .25);
-function trickEnv(tr) { const u = tr.t / tr.dur; return Math.max(0, Math.min(1, u / .22, (1 - u) / .3)); }
+function trickEnv(tr) { const d = Math.min(tr.dur, 3.4); return Math.max(0, Math.min(1, tr.t / (d * .22), (tr.dur - tr.t) / (d * .3))); }   // a longer one is held longer: she stays put until she has finished her line
 function doBuck() {
   if (S.cool > 0 || S.stam < .25 || S.over) return;
   if (S.trickReady) {   // the beast's trick: big spin on the club bull, rear up on the stallion; tears her grip
