@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pack } from './data.js';
-import { dressHero } from './detail.js';
+import { dressHero, dress } from './detail.js';
+import { BAR, handle, strap, outline } from './grip.js';
 let META = null, BIN = null, AT = 0; export const horseReady = () => pack('horse').then(p => { META = p.meta.meshes; BIN = p.bin; AT = p.at; });
 const S2L = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
 const LUT = new Float32Array(256).map((_, i) => S2L(i));
@@ -48,5 +49,15 @@ export function buildBull(look) {
   }
   const tail = meshFor('tail', look); body.add(tail);
   const seat = new THREE.Object3D(); seat.position.set(0, 1.53, .05); body.add(seat);
+  body.add(rigging(look, seat.position));
   return { root, body, head, legs, tail, seat };
 }
+
+// bareback rigging: a wide strap round the horse behind the front legs, a stiff leather plate over the withers, and the handle on top
+let CUT = null; function rigging(look, seat) { const g = new THREE.Group(), z = seat.z + BAR.z, e = META.body; if (!CUT) { const P = new Float32Array(BIN, AT + e.v, e.n * 3), I = new Uint16Array(BIN, AT + e.ix, e.sh[0]), t = []; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, za = P[a + 2] + e.pivot[2]; if (Math.abs(za - z) > .35) continue; for (const k of [a, b, c]) t.push(P[k] + e.pivot[0], P[k + 1] + e.pivot[1], P[k + 2] + e.pivot[2]); } CUT = new Float32Array(t); }
+  const O = {}, ring = (q, N) => O[q.toFixed(4)] || (O[q.toFixed(4)] = outline(CUT, q, N)), neon = look === 'bayonetta', S = THREE.DoubleSide;
+  const hide = dress(new THREE.MeshPhysicalMaterial({ color: neon ? 0x2b1a14 : 0x5a3420, roughness: .5, specularIntensity: .5, clearcoat: .15, clearcoatRoughness: .4, side: S }), { kind: 'worn', tile: 3, bump: .25, rough: .35, tint: .3, rim: .7 }), web = dress(new THREE.MeshPhysicalMaterial({ color: neon ? 0x6e1626 : 0x8a7350, roughness: .92, specularIntensity: .2, side: S }), { kind: 'garment', tile: 9, bump: .5, rough: .1, tint: .2, rim: .6 }), steel = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: .3, metalness: 1 });
+  g.add(strap(ring, z, .085, .007, web)); const top = z => { const o = ring(z, 64), k = []; for (const [a, b] of o) if (b > 1.36) k.push([a, b]); k.sort((a, b) => a[0] - b[0]); return x => { let s = 0, w = 0; for (const [a, b] of k) { const q = Math.exp(-(((a - x) / .030) ** 2)); s += b * q; w += q; } return s / (w || 1); }; };
+  // the plate: a patch that follows the withers
+  { const P = [], I = [], U = [], nx = 20, nz = 12, w = .155, d = .078, ty = []; for (let j = 0; j <= nz; j++) ty.push(top(z - d + 2 * d * j / nz)); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, v = j / nz * 2 - 1, x = u * w * (1 - .16 * v * v), y = ty[j](x), ed = Math.max(Math.abs(u) ** 6, Math.abs(v) ** 6); P.push(x, y + .019 - .012 * ed, z + v * d * (1 - .10 * u * u)); U.push(i / nx * 3, j / nz * 1.5); if (i < nx && j < nz) { const a = j * (nx + 1) + i; I.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } } const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); b.setIndex(I); b.computeVertexNormals(); const m = new THREE.Mesh(b, hide); m.castShadow = m.receiveShadow = true; g.add(m); }
+  const t0 = top(z), h = handle((x, zz) => t0(x) - seat.y + .012, hide, steel); h.position.copy(seat); g.add(h); return g; }

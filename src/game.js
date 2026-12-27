@@ -2,14 +2,17 @@ import * as THREE from 'three';
 import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
 import { LITE, pack, idle } from './data.js';
-import { buildClub, buildRodeo, buildMech, mirror } from './stages.js';
+import { buildClub, buildMech, mirror } from './stages.js';
 import { makeFall, makeHat } from './fall.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
+import { rodeo, rangeReady, WIND } from './rodeo.js';
+import { ULTRA, GOTHIC } from './type.js';
 import { still } from './still.js';
 import { makePace } from './pace.js';
+import { BAR } from './grip.js';
 import { LOGO } from './brand.js';
 
 const q = new URLSearchParams(location.search);
@@ -20,7 +23,7 @@ const MANUAL = q.get('manual') === '1';
 let W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping;   // film-like: bright colors soften instead of turning neon, so skin stays skin
 renderer.debug.checkShaderErrors = MANUAL;   // reading back shader logs stalls the graphics chip, so only the tests do it
 const pm = new THREE.PMREMGenerator(renderer);
 // Shadow bodies: light stand-ins that are switched on only while the shadow is drawn.
@@ -29,6 +32,7 @@ let shadowEvery = 1, shadowN = 0;
 
 // ---------- HUD ----------
 const css = document.createElement('style'); css.textContent = `
+  @font-face{font-family:'Ultra';src:url(data:font/woff2;base64,${ULTRA}) format('woff2')}@font-face{font-family:'Gothic';src:url(data:font/woff2;base64,${GOTHIC}) format('woff2')}
   @font-face{font-family:'Marker';src:url(data:font/woff2;base64,MARKER_B64) format('woff2');font-display:swap}
   :root{--gold:#ffd24a;--pink:#ff2a6a;--ink:rgba(13,9,17,.9)}
   canvas,#hud,#hud *{touch-action:none;-webkit-touch-callout:none}
@@ -66,8 +70,8 @@ const css = document.createElement('style'); css.textContent = `
   #banner{position:absolute;top:33%;left:0;right:0;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(13vw,88px);
     color:var(--gold);text-shadow:0 0 22px rgba(255,80,160,.9),0 5px 0 #7a1030;opacity:0;transform:scale(.7) rotate(-1.4deg);transition:all .22s cubic-bezier(.2,1.6,.4,1)}
   #banner.show{opacity:1;transform:scale(1) rotate(-1.4deg)}
-  #sub{position:absolute;top:56%;left:0;right:0;text-align:center;font-size:17px;font-weight:700;opacity:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.8)}
-  #sub.show{opacity:.95}
+  #sub{transition:opacity .3s,transform .16s;position:absolute;top:56%;left:0;right:0;text-align:center;font-size:17px;font-weight:700;opacity:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  #sub.show{opacity:.95}#sub.pop{transform:scale(1.16)}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
   @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
@@ -225,23 +229,23 @@ const snap = root => { const h = []; root.traverse(o => h.push([o, o.parent, o.p
 const putBack = h => { for (const [o, p, x, r, s] of h) { if (o.parent !== p && p) p.add(o); o.position.copy(x); o.quaternion.copy(r); o.scale.copy(s); } };
 const PUFF = (() => { const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d'), pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(pc); })();
 function makeWorld(st, lk) {
-  const scene = new THREE.Scene(), L = LOOKS[lk], rng = mulberry(7), stageObj = st === 'club' ? buildClub(scene, L, rng, LITE) : buildRodeo(scene, L, rng, LITE); still(scene, stageObj.g);
+  const scene = new THREE.Scene(), L = LOOKS[lk], rng = mulberry(7), stageObj = st === 'club' ? buildClub(scene, L, rng, LITE) : rodeo(scene, L, rng, LITE); still(scene, stageObj.g);
   if (!noEnv) noEnv = pm.fromScene(new THREE.Scene(), .02, .1, 200); scene.environment = noEnv.texture; scene.environmentIntensity = 0;
   let mech = null, bull = null, mount;
-  if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; still(scene, mech.pivot, [mech.seat]); still(scene, mech.root, [mech.pivot]); }
+  if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; still(scene, mech.pivot, [mech.seat]); still(scene, mech.turn, [mech.seat]); still(scene, mech.lift, [mech.seat]); still(scene, mech.root, [mech.pivot, mech.turn, mech.lift, ...mech.links.map(l => l.g)]); }
   else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; }
   const puffs = []; for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
-  const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.09, .45, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.32, contrast: 1.16, vig: .3 }); }
+  const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.06, .4, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.3, contrast: 1.34, vig: .2, lift: [0, 0, 0], gain: [1, 1, 1] }); }
   return { st, lk, scene, L, Lp, stageObj, env: null, mech, bull, mount, puffs, home: snap((mech || bull).root), used: 0, did: 0 };
 }
 function lightWorld(w) {   // photograph the empty stage once, for reflections
   if (w.env) return; const beast = (w.mech || w.bull).root; beast.visible = false;
-  setRim(w.lk, w.st, w.stageObj.sunDir); w.env = pm.fromScene(w.stageObj.envScene || w.scene, .02, .1, 200); w.scene.environment = w.env.texture; w.scene.environmentIntensity = w.st === 'club' ? .35 : (w.lk === 'bayonetta' ? .45 : .5);
+  setRim(w.lk, w.st, w.stageObj.sunDir); w.env = pm.fromScene(w.stageObj.envScene || w.scene, .02, .1, 200); w.scene.environment = w.env.texture; w.scene.environmentIntensity = w.stageObj.envI ?? .35;
   beast.visible = true; if (world) setRim(world.lk, world.st, world.stageObj.sunDir); }
 function freeWorld(w) {
   for (const k in riders) { const r = riders[k].root; if (r.parent && r.parent !== (world && world.mount)) { let p = r; while (p.parent) p = p.parent; if (p === w.scene) r.parent.remove(r); } }
   const mats = new Set(); for (const sc of [w.scene, w.stageObj && w.stageObj.envScene]) if (sc) sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o.isInstancedMesh || (o.isLight && o.dispose)) o.dispose(); });
-  for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== PUFF) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); if (w.env) w.env.dispose();
+  for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== PUFF && !v.userData.keep) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); if (w.env) w.env.dispose();
 }
 function getWorld(st, lk) { let w = worlds.get(wkey(st, lk)); if (!w) { w = makeWorld(st, lk); worlds.set(wkey(st, lk), w); } w.used = performance.now(); return w; }
 function trim(cur) { while (worlds.size > KEEP) { let o = null; const age = w => w.used - (w.st !== stageName ? 1e12 : 0); for (const [k, w] of worlds) if (w !== cur && w !== world && (!o || age(w) < age(o[1]))) o = [k, w]; if (!o) return; worlds.delete(o[0]); WS.delete(o[0]); freeWorld(o[1]); } }
@@ -261,7 +265,7 @@ function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has
     r.wear(w.lk); const built = targeted(() => renderer.compileAsync(r.root, cam, w.scene)); r.wear(look); await built; if (r === rider) return; r.wear(w.lk);
     const spot = new THREE.Group(); spot.position.y = -500; w.scene.add(spot); if (r.root.parent) r.root.parent.remove(r.root); spot.add(r.root); r.root.updateMatrixWorld(true); await firstDraws(w, r.root, () => r !== rider); if (r.root.parent === spot) spot.remove(r.root); w.scene.remove(spot); r.wear(look); })().catch(x => { RS.delete(k); throw x; })); return RS.get(k); }
 const WS = new Map();
-function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { if (st === 'rodeo') await horseReady(); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
+function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { if (st === 'rodeo') await Promise.all([horseReady(), rangeReady(lk)]); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
 let warming = 0;
 async function warm() {   // while the menu is up: first the other two riders, then the other stage, then the other look for the stage that was picked
   if (warming || MANUAL || q.get('nowarm')) return; warming = 1; const menu = () => ui === 'menu', key = () => stageName + look + who;
@@ -278,9 +282,9 @@ function buildWorld() {
   RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root);
   document.body.classList.remove('thrown'); { const r0 = rider; setTimeout(() => r0.hull(), 500); }   // worked out ahead, so the throw itself never waits
   rider.reset(); for (const u of w.puffs) u.sp.visible = false;
-  renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
+  renderer.toneMappingExposure = stageObj.exposure ?? 1;
   setRim(look, stageName, stageObj.sunDir);
-  setCam(); if (!w.env) lightWorld(w);
+  setCam(); if (w.mech) w.mech.update(); if (!w.env) lightWorld(w);
   if (fresh) { post.use(scene, w.Lp); post.focus(!LITE && stageName !== 'rodeo'); if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = stageName === 'rodeo' ? (L.focus || 6) : 5.4; }
   S = newState();
   syncSegs();
@@ -535,8 +539,8 @@ $('trickBtn').addEventListener('pointerdown', e => { e.stopPropagation(); initAu
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui === 'play' && !S.over) { $('sheet').classList.add('show'); paused = true; banner('PAUSED', ''); syncSegs(); } });
 
 // ---------- sim ----------
-const RIDE_TRICKS = [null, [['nohands', 'NO HANDS!', 1.6], ['hatfan', 'HAT FAN!', 1.6], ['layback', 'LAYBACK!', 1.7]],
-  [['spin', 'AROUND THE WORLD!', 2.2], ['scissor', 'SCISSOR KICK!', 2.0]], [['handstand', 'HANDSTAND!', 2.8], ['flair', 'FLAIR!', 2.8]]];
+const RIDE_TRICKS = [null, [['nohands', 'NO HANDS!', 2.1], ['hatfan', 'HAT FAN!', 2.3], ['layback', 'LAYBACK!', 2.1]],
+  [['spin', 'AROUND THE WORLD!', 2.4], ['scissor', 'SCISSOR KICK!', 2.3]], [['handstand', 'HANDSTAND!', 3.1], ['flair', 'FLAIR!', 3.1]]];
 const TIER_AT = [0, 3, 6, 10], TIER_BTN = ['', 'TRICK', 'BIG<br>TRICK', 'CRAZY<br>TRICK'];
 function trickCue(on) { const tb = $('trickBtn'), tier = S.earned || 0; tb.innerHTML = TIER_BTN[tier] || 'TRICK'; tb.className = on && mode === 'ride' ? 'disp show t' + tier : 'disp'; $('buckBtn').classList.toggle('hot', !!(on && mode === 'bull')); $('buckBtn').textContent = on && mode === 'bull' ? 'TRICK' : 'BUCK'; }
 function trickUnlock(tier) { tier = tier || 1; if (S.over || (S.trickReady && (S.earned || 0) >= tier)) return; S.trickReady = true; S.earned = Math.max(S.earned || 0, tier); trickCue(true); sThud(false); haptic(); }
@@ -544,22 +548,25 @@ function leanResult(good) {   // a good lean grows the streak; the streak earns 
   if (!good) { S.streak = 0; return; } S.streak++; for (let t = 3; t >= 1; t--) if (S.streak >= TIER_AT[t]) { if (t > (S.earned || 0)) trickUnlock(t); break; } }
 function startTrick(n, name, dur) {
   S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; S.hype = 1.25; trickCue(false);
-  sCheer(1); sWhoosh(); haptic(); banner(name, mode === 'ride' ? '+' + (S.trickTier || 1) + '.0s' : ''); setTimeout(() => { if (!S.over) banner('', ''); }, 1300); }
+  sCheer(1); sWhoosh(); haptic(); S.got = S.trickTier || 1; const me = S.trick; banner(name, mode === 'ride' ? '+' + S.got.toFixed(1) + 's' : ''); setTimeout(() => { if (!S.over && (!S.trick || S.trick === me)) banner('', ''); }, mode === 'ride' ? dur * 1000 + 350 : 1300); }
+const BUCK_PTS = .5;   // every buck ridden out while a trick is on
+function trickBuck() { S.bonus += BUCK_PTS; S.got = (S.got || 0) + BUCK_PTS; const e = $('sub'); e.textContent = '+' + S.got.toFixed(1) + 's'; e.classList.add('show', 'pop'); setTimeout(() => e.classList.remove('pop'), 180); haptic(); }
 function doTrick() {   // rider: she can't fall while she's doing a trick she earned
   if (mode !== 'ride' || !S.trickReady || S.trick || S.over) return;
-  const tier = S.earned || 1, pool = RIDE_TRICKS[tier].filter(t => t[0] !== S.lastTrick), [n, name, dur] = pool[(Math.random() * pool.length) | 0];
-  if (S.move) { S.move = null; $('cue').className = ''; }
+  const tier = S.earned || 1, pool = RIDE_TRICKS[tier].filter(t => t[0] !== S.lastTrick), [n, nm, dur] = pool[(Math.random() * pool.length) | 0], name = n === 'hatfan' && who === 'theda' ? 'ON AIR!' : nm;   // she has a microphone, not a hat
+  if (S.move) { S.move.free = true; $('cue').className = ''; } S.nextMove = Math.min(S.nextMove, .10);   // the animal does not stop for a trick: it goes right on bucking
   S.streak = 0; S.earned = 0; S.bonus += tier; S.trickTier = tier; S.trickPool = RIDE_TRICKS[tier]; startTrick(n, name, dur); }
-const ez = t => t * t * (3 - 2 * t), TPv = new THREE.Vector3(), TPq = new THREE.Quaternion(), TPe = new THREE.Euler();
+const ez = t => t * t * (3 - 2 * t), TPv = new THREE.Vector3(), TPq = new THREE.Quaternion(), TPe = new THREE.Euler(), TPw = new THREE.Quaternion(), TPu = new THREE.Quaternion(), TPt = new THREE.Vector3();
 function trickBody(n, k, u) {   // runs after the lean is set on the rider's root
   const R = rider.root, B = R.userData.base || (R.userData.base = R.position.clone()); R.position.copy(B); R.rotation.y = 0;
   if (!n || mode !== 'ride') return;
   if (n === 'spin') { R.rotation.y = Math.PI * 2 * ez(Math.min(1, Math.max(0, (u - .08) / .84))); R.position.y += .07 * Math.sin(Math.PI * u); }
+  else if (n === 'layback') { R.rotation.x -= .34 * ez(k); }
   else if (n === 'scissor') { R.position.y += .10 * k; R.rotation.x -= .35 * k; }
-  else if (n === 'handstand' || n === 'flair') {   // flip over a point at chest height so she ends up hands-down on the saddle
-    const f = n === 'handstand' ? Math.PI * .96 : Math.PI * .55, th = f * ez(k), P = TPv.set(0, .46, .08);
-    TPq.setFromEuler(TPe.set(th, n === 'flair' ? Math.PI * 4 * ez(Math.min(1, Math.max(0, (u - .15) / .7))) : 0, 0, 'YXZ'));
-    R.quaternion.premultiply(TPq); const off = P.clone().applyQuaternion(TPq); R.position.add(P).sub(off); R.position.y -= (n === 'handstand' ? .32 : .34) * ez(k); }
+  else if (n === 'handstand' || n === 'flair') {   // up on the hands: shoulders straight over the handle, arms locked, feet in the air
+    const e = ez(k), sc = R.scale.x, one = who !== 'chad', sh = rider.shoulder, th = (n === 'handstand' ? Math.PI * .985 : Math.PI * .54) * e, yaw = n === 'flair' ? Math.PI * 4 * ez(Math.min(1, Math.max(0, (u - .16) / .66))) : 0;
+    TPq.setFromEuler(TPe.set(th, yaw, 0, 'YXZ')); const keep = TPw.copy(R.quaternion); R.quaternion.copy(TPq); const lean = 1 - .75 * e; R.quaternion.multiply(TPu.identity().slerp(keep, lean));
+    const P = TPv.set(one ? sh.x : 0, sh.y, sh.z).multiplyScalar(sc).applyQuaternion(R.quaternion), T = TPt.set(one ? (n === 'handstand' ? .045 : 0) : 0, BAR.y + rider.arm * sc * .975 + (n === 'flair' ? .035 : .055), BAR.z).sub(P); R.position.lerp(T, e); R.position.y += .10 * Math.sin(Math.PI * Math.min(1, k)) * (1 - e); }
 }
 function trickEnv(tr) { const u = tr.t / tr.dur; return Math.max(0, Math.min(1, u / .22, (1 - u) / .3)); }
 function doBuck() {
@@ -586,7 +593,7 @@ function doBuck() {
 }
 function step(dt) {
   if (S.over) return; S.t += dt;
-  if (S.trick) { S.trick.t += dt; if (S.trick.t >= S.trick.dur) S.trick = null; }
+  if (S.trick) { S.trick.t += dt; if (S.trick.t >= S.trick.dur) { S.trick = null; if (mode === 'ride' && !S.move) S.nextMove = Math.max(S.nextMove, .95); } }   // a moment to find the seat again
   const tE = window.__trickPose ? window.__trickPose.k : S.trick ? trickEnv(S.trick) : 0, tN = window.__trickPose ? window.__trickPose.n : S.trick ? S.trick.n : '';
   const latched = (latchMove && S.move === latchMove) || performance.now() < latchUntil;
   if (latchMove && S.move !== latchMove) latchMove = null;
@@ -611,15 +618,15 @@ function step(dt) {
     if (S.herGrip <= 0) throwRider();
   } else {
     I = S.I = Math.min(1, .3 + S.t * .045);
-    const M = S.move, slow = M && M.phase === 'windup' ? .45 : 1, dte = dt * slow;
+    const M = S.move, slow = M && M.phase === 'windup' && !M.free ? .45 : 1, dte = dt * slow;
     // pick the next move
     S.nextMove -= dt;
-    if (!M && S.nextMove <= 0 && !S.trick) {
+    if (!M && S.nextMove <= 0 && !(S.trick && S.trick.dur - S.trick.t < .30)) {
       const dirs = [{ n: 'fwd', mx: 0, mf: 1, cue: 'LEAN BACK' }, { n: 'back', mx: 0, mf: -1, cue: 'LEAN FORWARD' }, { n: 'left', mx: -1, mf: 0, cue: 'LEAN RIGHT' }, { n: 'right', mx: 1, mf: 0, cue: 'LEAN LEFT' }];
       const d = dirs[(Math.random() * 4) | 0];
       const chain = S.chainNext; S.chainNext = false;
       S.move = { ...d, phase: 'windup', p: 0, wT: Math.max(.32, (.72 - S.t * .02)) * (chain ? .6 : 1), aT: .6, imp: 1.2 + Math.min(1.0, S.t * .055) };
-      $('cueT').textContent = d.cue; $('cue').className = 'show ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL');
+      if (S.trick) Object.assign(S.move, { free: true, wT: .24 }); else { $('cueT').textContent = d.cue; $('cue').className = 'show ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL'); }
     }
     // run the move
     let mp = 0, mx = 0, mf = 0, coil = 0;
@@ -633,14 +640,14 @@ function step(dt) {
         const alignX = mx !== 0 ? Math.max(0, -lean.z * mx) : 0;
         const brace = Math.min(1, alignF + alignX); m.best = Math.max(m.best || 0, brace);
         const wrong = (mf !== 0 ? Math.max(0, -lean.x * mf) : 0) + (mx !== 0 ? Math.max(0, lean.z * mx) : 0);
-        const k = m.imp * (4.7 * (1 - brace * .93) + 2.3 * wrong);
+        const k = m.free ? 0 : m.imp * (4.7 * (1 - brace * .93) + 2.3 * wrong);
         S.bvf += mf * k * dt; S.bvx += mx * k * dt;
         const good = brace > .35;
-        $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4);
+        if (!m.free) { $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4); }
         if (m.p >= m.aT) { m.phase = 'done'; S.move = null; $('cue').className = '';
-          leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
+          if (m.free) trickBuck(); else leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
           const comboP = Math.min(.4, Math.max(0, (S.t - 9) * .045));
-          if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = Math.max(.55, 1.9 - S.t * .06); } }
+          if (S.trick) S.nextMove = .08; else if (m.free) S.nextMove = 1.0; else if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = Math.max(.55, 1.9 - S.t * .06); } }
       }
     }
     // balance dot physics (lean only matters while the move hits)
@@ -648,9 +655,9 @@ function step(dt) {
     S.bvx += (-S.bx * 1.2 - S.bvx * 2.1) * dt;
     S.bf += S.bvf * dt; S.bx += S.bvx * dt;
     if (!S.move) { S.bf *= 1 - dt * .45; S.bx *= 1 - dt * .45; }
-    const inTrick = !!S.trick; if (inTrick) { const h = 1 - Math.min(1, dt * 3); S.bf *= h; S.bx *= h; S.bvf *= h; S.bvx *= h; S.nextMove = Math.max(S.nextMove, .9); }
+    const inTrick = !!S.trick; if (inTrick) { const h = 1 - Math.min(1, dt * 3); S.bf *= h; S.bx *= h; S.bvf *= h; S.bvx *= h; }
     // dramatic bull motion
-    const AMP = (.42 + .58 * Math.min(1, S.t / 26)) * (S.trick ? .45 : 1);   // gentle at first, full fury by the third gear; calmer under a trick
+    const AMP = Math.max(S.trick ? .74 : 0, .42 + .58 * Math.min(1, S.t / 26));   // gentle at first, full fury by the third gear, and never gentle under a trick
     if (S.move && S.move.phase === 'active') coil = Math.max(0, 1 - mp * 2.6) ** 2;
     const swing = Math.sin(Math.PI * mp), cm = S.move ? S.move : null;
     let tp = -coil * .3 * (cm && cm.mf ? cm.mf : 1) + (mf ? -mf * 1.12 * swing : 0), tr = (mx ? -mx * .52 * swing : 0) + coil * .16 * (cm && cm.mx ? cm.mx : 0);
@@ -663,7 +670,7 @@ function step(dt) {
     if (!S.trick && Math.hypot(S.bx, S.bf) > 1) fall();
   }
   if (S.over) return;   // thrown: from this moment the fall moves the body, not the ride
-  if (mech) { mech.pivot.rotation.set(-.1 + pitch * .7, S.yaw, roll * .6); mech.pivot.position.y = .58 + (S.hop || 0) * .4; }
+  if (mech) { mech.pivot.rotation.set(-.1 + pitch * .7, S.yaw, roll * .6); mech.pivot.position.y = .58 + (S.hop || 0) * .4; mech.update(); }
   if (bull) {
     if (mode === 'bull') S.heading += dt * lean.z * 1.9; else S.heading += dt * (.5 * Math.sin(.5 * T) + .25) + (S.spinV || 0) * dt;
     const sp = (mode === 'bull' ? 2.6 - lean.x * 1.8 : 2.2 + 1.6 * I), r = Math.hypot(S.px, S.pz);
@@ -683,11 +690,8 @@ function step(dt) {
   rider.root.rotation.x = -pitch * .5 + rlx;
   rider.root.rotation.z = -roll * .5 + rlz;
   trickBody(tN, tE, window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0);
-  const fan = tN === 'hatfan' ? tE : 0;
-  rider.armHat.rotation.z = .5 * Math.sin(5.5 * T) * (.4 + I) * (1 - fan) + fan * 1.05 * Math.sin(11 * T);
-  rider.armHat.rotation.x = .35 * Math.cos(5.5 * T) * (.4 + I) * (1 - fan) + fan * .7 * Math.cos(11 * T);
   rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
-  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); rider.update(dt, scene, { trick: tN && mode === 'ride' ? { n: tN, k: tE, u: window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0 } : null, mood: { smile: Math.max((1 - grit) * (.55 + .4 * (S.hype || 0)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
+  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); const mv = S.move; rider.update(dt, scene, { show: window.__show, heat: Math.min(1, Math.max(mode === 'bull' ? Math.abs(S.pv) * .22 : mv ? (mv.phase === 'active' ? 1 : .55) : 0, Math.abs(pitch) * 1.5 + Math.abs(roll) * 1.6 - .12, risk * .9)), trick: tN && mode === 'ride' ? { n: tN, k: tE, u: window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0 } : null, mood: { smile: Math.max((1 - grit) * (.55 + .4 * (S.hype || 0)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
   if (mode === 'ride' && S.t >= 8 && !S.q8) { S.q8 = true; S.hype = 1.2; banner('YEEHA!', 'QUALIFIED RIDE'); setTimeout(() => { if (!S.over) banner('', ''); }, 1600); }
   if (mode === 'ride') { const gear = 1 + Math.floor(S.t / 9); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); banner('', 'GEAR ' + gear); setTimeout(() => { if (!S.over && !S.move) banner('', ''); }, 1200); } }
   S.ride = S.t + (mode === 'ride' ? S.bonus : 0);
@@ -755,7 +759,7 @@ function fallStep(dt) {
   puffStep(dt); S.shake = Math.max(0, S.shake - dt * 1.4); if (!S.body) return; S.ft += dt; const f = S.ft, d = Math.exp(-f * 1.1), ease = 1 - Math.exp(-dt * 6);
   // the animal carries on without its rider: a couple more bucks, then it settles
   S.pitch += (.55 * Math.sin(f * 7.4) * d - S.pitch) * ease; S.roll += (.18 * Math.sin(f * 5.1) * d - S.roll) * ease; S.coil = 0; S.spinV = (S.spinV || 0) * Math.exp(-dt * 1.6);
-  if (mech) { S.hop = (S.hop || 0) * Math.exp(-dt * 4); S.yaw += S.spinV * dt; mech.pivot.rotation.set(-.1 * d + S.pitch * .7, S.yaw, S.roll * .6); mech.pivot.position.y = .58 + S.hop * .4; }
+  if (mech) { S.hop = (S.hop || 0) * Math.exp(-dt * 4); S.yaw += S.spinV * dt; mech.pivot.rotation.set(-.1 * d + S.pitch * .7, S.yaw, S.roll * .6); mech.pivot.position.y = .58 + S.hop * .4; mech.update(); }
   if (bull) { S.hop = (S.hop || 0) + (Math.max(0, Math.sin(f * 7.4 - .9)) * .30 * d - (S.hop || 0)) * ease; const run = Math.min(1, .55 + f * .8) * (1 - Math.min(1, Math.max(0, (f - 2.6) / 2.2))), sp = 4.2 * run, r = Math.hypot(S.px, S.pz);
     let turn = S.fside * .35; if (r > 12) { const want = Math.atan2(-S.px, -S.pz) - S.heading; turn = Math.sin(want) * 1.6 + (Math.cos(want) < -.9 ? 1 : 0); } S.heading += turn * run * dt;
     S.px += Math.sin(S.heading) * sp * dt; S.pz += Math.cos(S.heading) * sp * dt; bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading; bull.body.rotation.x = S.pitch; bull.body.rotation.z = S.roll * .9; bull.body.position.y = Math.max(0, -S.pitch) * .22 + S.hop; bull.body.scale.set(1, 1, 1);
@@ -814,7 +818,7 @@ function frame() {
   if (!MANUAL && !q.get('nocrowd') && stageObj && stageObj.crowds) {
     if (ui !== 'menu' && ui !== 'count') S.hype = Math.max(0, (S.hype || 0) - dt * .35);
     const hv = Math.min(1, S.hype || 0);
-    for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
+    WIND.value += dt; for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
   }
   drawTrail();
   if (!MANUAL && !document.hidden) { if (warming || starting || swapping || paused) pace.calm(20); else pace.tick(now); }
@@ -824,7 +828,7 @@ addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || 
 const rope = p => { const r = document.getElementById('rope'); if (r) r.style.strokeDashoffset = 100 - p; };
 (async () => {   // the menu opens as soon as one stage and one rider are ready; the rest arrives behind it
   rope(30); const all = MANUAL || q.get('play') === '1'; setCam();
-  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(60); await idle(16);
+  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, stageName === 'rodeo' || all ? rangeReady(look) : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(60); await idle(16);
   if (MANUAL) buildWorld(); else { const w = await readyWorld(stageName, look); rope(85); const r = getRider(who); r.wear(look); await targeted(() => renderer.compileAsync(r.root, cam, w.scene)); rope(95); buildWorld(); post.comp.render(); }
   if (all) { ui = 'play'; setUi('play'); } else setUi('menu'); const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 400); }
   frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warm(); }, 700);
@@ -842,6 +846,7 @@ window.__fall = () => S.body && { t: +S.ft.toFixed(2), landed: +S.body.landed.to
 const sA2 = new THREE.Vector3(), pr0 = new THREE.Vector3(); window.__skin = () => { rider.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = { min: 9, part: '', deep: 0, n: 0, sum: [0, 0, 0] }; rider.root.traverse(m => { if (!m.isSkinnedMesh || m.userData.shadowOnly || m.name === 'beard' || m.name === 'hat' || m.name === 'hatband') return; m.skeleton.update(); const st = m.name === 'face' || m.name === 'jacket' ? 5 : 3; for (let i = 0; i < m.geometry.attributes.position.count; i += st) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); let h = v.y - ground(v.x, v.z); if (h < 0) { pr0.copy(v); solid(pr0, 0, sA2); h = -pr0.distanceTo(v); } o.n++; o.sum[0] += v.x; o.sum[1] += v.y; o.sum[2] += v.z; if (h < -.02) o.deep++; if (h < o.min) { o.min = h; o.part = m.name; } } }); o.min = +o.min.toFixed(3); o.sum = o.sum.map(x => +(x / o.n).toFixed(4)); return o; };
 window.__leftovers = () => { const o = []; for (const k in riders) if (k !== who) riders[k].root.traverse(x => { let p = x; while (p.parent) p = p.parent; if (x.isMesh && p === scene && p !== riders[k].root) o.push(k + ':' + x.name); }); scene.traverse(x => { if (x.isMesh && x.name === 'locks') { let p = x; while (p && p !== rider.root) p = p.parent; if (!p) o.push('loose hair'); } }); let n = 0; scene.traverse(x => { if (x.isMesh) n++; }); return { who, stage: stageName, look, arm: ui === 'menu' ? +(Math.abs(rider.armHat.rotation.x) + Math.abs(rider.armHat.rotation.z) + Math.abs(rider.torso.rotation.y) + Math.abs(rider.root.rotation.x) + Math.abs(rider.root.rotation.z)).toFixed(3) : 0, left: o, meshes: n, hair: !!scene.getObjectByName('locks') }; };   // for tools/test/swap.mjs
 window.__pitch = () => S.pitch;
+window.__fx = { renderer, get scene() { return scene; }, get post() { return post; }, get world() { return world; }, get rider() { return rider; }, THREE };
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
 window.__ui = () => ui;

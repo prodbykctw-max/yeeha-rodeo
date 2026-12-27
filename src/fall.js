@@ -92,7 +92,7 @@ export function makeFall(rider, o) {   // o: vel, dir (flat, the way the body go
       t5.copy(B[I['o' + s]]).sub(J('foot' + s)).normalize().applyQuaternion(qw['shin' + s]); t2.copy(xp('o' + s)).sub(xp('a' + s)).normalize(); qw['foot' + s].copy(qa.setFromUnitVectors(t5, t2)).multiply(qw['shin' + s]); }
   }
   function skeleton(br) { solve(br);
-    for (const n in bones) { if (n === 'hat') continue; const p = par[n]; if (!p) { bones[n].position.copy(pw[n]).divideScalar(sc); bones[n].quaternion.copy(qw[n]); } else bones[n].quaternion.copy(qa.copy(qw[p]).invert()).multiply(qw[n]); }
+    for (const n in bones) { if (/^(hat|mic|f\d|elb|kne)/.test(n)) continue; const p = par[n]; if (!p) { bones[n].position.copy(pw[n]).divideScalar(sc); bones[n].quaternion.copy(qw[n]); } else bones[n].quaternion.copy(qa.copy(qw[p]).invert()).multiply(qw[n]); }
   }
   root.position.set(0, 0, 0); root.quaternion.identity(); skeleton(0);   // from here on the bones carry the place themselves
   return {

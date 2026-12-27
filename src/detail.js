@@ -77,7 +77,7 @@ const EDGE = { skin: .45, lips: 0, gold: .4 };
 export function dressHero(mat, tag, part) { const g = G[tag] || {}; return dress(mat, { ...g, along: tag === 'hide' && (part === 'body' || part === 'head') ? 'z' : 'y', ao: part !== undefined, rim: EDGE[tag] ?? 1 }); }
 export function setRim(look, stage, sunDir) {
   const L = LOOKS[look]; if (stage === 'club') { RIM.col.value.set(L.club.rim).multiplyScalar(look === 'bayonetta' ? 2.6 : 2.2); RIM.dir.value.set(.2, .75, -.6).normalize(); }
-  else { RIM.col.value.set(L.rodeo.sun).multiplyScalar(look === 'bayonetta' ? .7 : 1.3); RIM.dir.value.copy(sunDir).normalize(); }
+  else { RIM.col.value.set(L.rodeo.sun).multiplyScalar(look === 'bayonetta' ? .10 : .8); RIM.dir.value.copy(sunDir).normalize(); }
 }
 // ---- low dust over the arena: thicker near the ground, brighter toward the sun. Rodeo only (its fog is thin, the club's is thick). ----
 if (FX.dust) {
