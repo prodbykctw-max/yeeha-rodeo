@@ -42,7 +42,7 @@ After any change to a pose, a rider or an animal run `PLAYWRIGHT=<folder> node t
 
 Dust (`src/dust.js`): outdoors every hoof that lands throws dust and grains, more when it lands hard. One draw.
 
-Tricks: three tiers for everybody, then one special each, once a ride, earned at 8 seconds: LAYA blows a kiss sidesaddle, Chad lies back and tips his hat, LaTheda goes on air. She says a line the first time and then every third time (`LINES`). The recordings are `src/voice/line_1.m4a` and `line_2.m4a`, made by `tools/voice/lines.py` with a made-up voice. To use her real voice, replace those two files and repack.
+Tricks: three tiers for everybody, then one special each, once a ride, earned at 8 seconds: LAYA blows a kiss sidesaddle, Chad lies back and tips his hat, LaTheda goes on air. She says a line the first time and then every third time (`LINES`). Her lines are words on the screen only, no voice.
 
 The start (`EASE` in `src/game.js`): a long clear warning, a short wait, a small shove for one miss. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
 
