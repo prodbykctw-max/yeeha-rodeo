@@ -75,7 +75,9 @@ const G = {
 };
 const EDGE = { skin: .45, lips: 0, gold: .4 };
 export function dressHero(mat, tag, part) { const g = G[tag] || {}; return dress(mat, { ...g, along: tag === 'hide' && (part === 'body' || part === 'head') ? 'z' : 'y', ao: part !== undefined, rim: EDGE[tag] ?? 1 }); }
+export const SKIN = { value: new THREE.Vector3(1, 1, 1) };   // skin was matched for the outdoor film curve; the club's older, darker one needs it brought back up
 export function setRim(look, stage, sunDir) {
+  if (stage === 'club') SKIN.value.set(1.5, 1.28, 1.2); else SKIN.value.set(1, 1, 1);
   const L = LOOKS[look]; if (stage === 'club') { RIM.col.value.set(L.club.rim).multiplyScalar(look === 'bayonetta' ? 2.6 : 2.2); RIM.dir.value.set(.2, .75, -.6).normalize(); }
   else { RIM.col.value.set(L.rodeo.sun).multiplyScalar(look === 'bayonetta' ? .10 : .8); RIM.dir.value.copy(sunDir).normalize(); }
 }
