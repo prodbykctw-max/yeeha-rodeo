@@ -1,0 +1,21 @@
+// PLAYWRIGHT=<folder with node_modules/playwright> node tools/test/swap.mjs [folder for pictures]
+// Taps through the game like a player and checks after every rider change that nothing of another rider is still on the stage.
+// "bare" is a fresh visit that opens on that rider; after any swap the stage must hold exactly the same number of pieces.
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
+const { chromium } = createRequire(path.resolve(process.env.PLAYWRIGHT || '.', 'x.js'))('playwright'), dir = path.resolve(import.meta.dirname, '../..'), out = process.argv[2];
+const srv = http.createServer((q, r) => { const f = path.join(dir, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(fs.readFileSync(f)); }).listen(0);
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] }), W = ['laya', 'chad', 'theda']; let bad = 0, shot = 0;
+const open = async query => { const c = await b.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', x => { bad++; console.log('ERROR', x.message); }); await p.goto(`http://localhost:${srv.address().port}/index.html?${query}`); await p.waitForFunction('window.__ok', null, { timeout: 90000 }); return p; };
+const bare = {}; for (const w of W) for (const st of ['club', 'rodeo']) { const p = await open(`nowarm&who=${w}&stage=${st}&look=frazetta`); await p.waitForTimeout(500); bare[w + st] = (await p.evaluate('__leftovers()')).meshes; await p.context().close(); }
+const p = await open('stage=club&look=frazetta');
+const check = async (label, w) => { const s = await p.evaluate('__leftovers()'), ok = s.who === w && !s.arm && !s.left.length && s.hair === (w === 'laya') && s.meshes === bare[w + s.stage]; if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', label, JSON.stringify(s), 'fresh visit', bare[w + s.stage]); if (out) await p.screenshot({ path: `${out}/swap${shot++}.png` }); };
+const pickTo = async w => { for (let i = 0; i < 4 && (await p.evaluate('__leftovers().who')) !== w; i++) { const was = await p.evaluate('__leftovers().who'); await p.tap('.whoArr >> nth=1'); await p.waitForFunction(x => __leftovers().who !== x, was, { timeout: 20000 }); } await p.waitForTimeout(500); };
+const toRiders = async () => { await p.tap('#playBtn'); await p.waitForTimeout(500); await p.tap('#menu .segRow.pick.cur .seg'); await p.waitForTimeout(700); };
+const ride = async (stage, look) => { await p.tap('#whoPick'); await p.waitForTimeout(500); for (const n of [stage, look]) { await p.tap(`#menu .segRow.pick.cur .seg:nth-of-type(${n + 1})`); await p.waitForTimeout(500); } await p.waitForFunction("__ui()==='play'", null, { timeout: 30000 }); };
+await toRiders();
+for (const [a, c] of [['laya', 'chad'], ['chad', 'theda'], ['theda', 'laya'], ['laya', 'theda'], ['theda', 'chad'], ['chad', 'laya']]) { await pickTo(a); await pickTo(c); await check(`menu ${a} to ${c}`, c); }
+let n = 0; for (const [a, c] of [['laya', 'chad'], ['chad', 'laya'], ['laya', 'theda'], ['theda', 'laya'], ['laya', 'chad']]) {   // thrown first, then the menu and another rider, on a new stage and look
+  await pickTo(a); await ride(n % 2, (n >> 1) % 2); await p.evaluate(() => { let i = 0; while (!__state().over && i++ < 4000) __sim(1, 1 / 60); }); await p.waitForFunction("__ui()==='over'", null, { timeout: 20000 }); await check(`${a} thrown`, a);
+  await p.tap('#ovMenu'); await p.waitForTimeout(600); await toRiders(); await pickTo(c); await check(`after ${a} was thrown, ${c}`, c); await ride((n + 1) % 2, n % 2); await p.waitForTimeout(1500); await check(`${c} riding`, c);
+  await p.evaluate(() => { let i = 0; while (!__state().over && i++ < 4000) __sim(1, 1 / 60); }); await p.waitForFunction("__ui()==='over'", null, { timeout: 20000 }); await p.tap('#ovMenu'); await p.waitForTimeout(600); await toRiders(); n++; }
+console.log(bad ? bad + ' problems' : 'all clean'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
