@@ -20,3 +20,5 @@ Speed (v32):
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.
 
 Before shipping any change to riders or stages, run `PLAYWRIGHT=<folder with node_modules/playwright> node tools/test/swap.mjs`. It taps through every rider switch and fails if any piece of another rider is still on the stage. Riders are kept in memory between picks, so anything a rider wears has to hang on that rider, never on the scene.
+
+The fall (`src/fall.js`): a thrown rider is 18 heavy points joined by bones that bend only the right way. The outermost points of the real skin and clothes (`hull()` in `src/rider.js`) are what touch the ground, so nothing sinks in. `solid()` in `src/game.js` describes what can be landed on: the dirt, the club mat, the padded ring, the animal's back. Hats have their own bone or group and fly off by themselves. After any change to riders, stages or the fall, run `PLAYWRIGHT=<folder> node tools/test/fall.mjs`: it throws every rider on both stages and measures the skin against the floor.

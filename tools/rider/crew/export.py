@@ -11,7 +11,8 @@ UV=6.
 for k,(P,R,W,T,N,ao) in D['P'].items():
     if k=='face' and WHO=='theda':   # skin well under the hair is never seen
         HLN=np.interp(R[:,1],[-.150,-.128,-.112,-.095,-.080,-.066,-.052,-.040,-.025,0,.03,.08],[1.640,1.641,1.634,1.616,1.592,1.560,1.541,1.526,1.506,1.488,1.478,1.474]); T=T[(R[T][:,:,2]<HLN[T]+.055).any(1)]
-    if k=='face' and WHO=='chad': T=T[(R[T][:,:,2]<1.652).any(1)]   # the hat covers the very top
+    if k=='face' and WHO=='chad':   # the hat can come off, so the whole shaved head is there; no hat shade baked into the skin under it
+        e=D['EC'][0]; hl=e[2]+.0475-.05*(R[:,1]-e[1]); up=np.clip((R[:,2]-hl+.075)/.090,0,1); up=up*up*(3-2*up); ao=np.maximum(ao,.93*up*np.clip((R[:,2]-e[2]-.012)/.03,0,1))
     uv=np.zeros((len(P),2)); per=np.zeros(len(P))
     if k in('face','beard'): uv=uvof(R); per[:]=1
     elif k in D['uv']: uv=D['uv'][k]

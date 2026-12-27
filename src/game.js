@@ -3,6 +3,7 @@ import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
 import { LITE, pack, idle } from './data.js';
 import { buildClub, buildRodeo, buildMech, mirror } from './stages.js';
+import { makeFall, makeHat } from './fall.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
@@ -67,6 +68,9 @@ const css = document.createElement('style'); css.textContent = `
   #banner.show{opacity:1;transform:scale(1) rotate(-1.4deg)}
   #sub{position:absolute;top:56%;left:0;right:0;text-align:center;font-size:17px;font-weight:700;opacity:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.8)}
   #sub.show{opacity:.95}
+  /* thrown: the words go up top and the card to the side, so nothing covers the rider */
+  .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
+  @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
   #tip{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6}
   /* ----- overlays ----- */
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
@@ -253,7 +257,7 @@ async function firstDraws(w, root, ok) {   // the first draw of anything costs e
     setRim(w.lk, w.st, w.stageObj.sunDir); renderer.setRenderTarget(tiny); renderer.render(w.scene, cam); renderer.setRenderTarget(null); setRim(world.lk, world.st, world.stageObj.sunDir); all.forEach((o, k) => { [o.layers.mask, o.frustumCulled, o.visible] = was[k]; }); await idle(6); if (!ok()) return false; }
   return true; }
 const RS = new Map();   // rider + stage + look -> promise that it is ready to show with no wait
-function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has(k)) RS.set(k, (async () => { await loadRider(nm); const r = getRider(nm), seated = r.root.parent; if (seated && seated !== w.mount && r === rider) return;   // the one on screen stays put
+function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has(k)) RS.set(k, (async () => { await loadRider(nm); const r = getRider(nm), seated = r.root.parent; r.hull(); if (seated && seated !== w.mount && r === rider) return;   // the one on screen stays put
     r.wear(w.lk); const built = targeted(() => renderer.compileAsync(r.root, cam, w.scene)); r.wear(look); await built; if (r === rider) return; r.wear(w.lk);
     const spot = new THREE.Group(); spot.position.y = -500; w.scene.add(spot); if (r.root.parent) r.root.parent.remove(r.root); spot.add(r.root); r.root.updateMatrixWorld(true); await firstDraws(w, r.root, () => r !== rider); if (r.root.parent === spot) spot.remove(r.root); w.scene.remove(spot); r.wear(look); })().catch(x => { RS.delete(k); throw x; })); return RS.get(k); }
 const WS = new Map();
@@ -272,6 +276,7 @@ function buildWorld() {
   ({ scene, L, stageObj, mech, bull, mount } = w); window.__puffs = w.puffs;
   const r = getRider(who); if (rider && rider !== r && rider.root.parent) rider.root.parent.remove(rider.root); rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
   RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root);
+  document.body.classList.remove('thrown'); { const r0 = rider; setTimeout(() => r0.hull(), 500); }   // worked out ahead, so the throw itself never waits
   rider.reset(); for (const u of w.puffs) u.sp.visible = false;
   renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
   setRim(look, stageName, stageObj.sunDir);
@@ -657,6 +662,7 @@ function step(dt) {
     S.pv = (pitch - S.pitch) / dt; S.rv = (roll - S.roll) / dt; S.pitch = pitch; S.roll = roll;
     if (!S.trick && Math.hypot(S.bx, S.bf) > 1) fall();
   }
+  if (S.over) return;   // thrown: from this moment the fall moves the body, not the ride
   if (mech) { mech.pivot.rotation.set(-.1 + pitch * .7, S.yaw, roll * .6); mech.pivot.position.y = .58 + (S.hop || 0) * .4; }
   if (bull) {
     if (mode === 'bull') S.heading += dt * lean.z * 1.9; else S.heading += dt * (.5 * Math.sin(.5 * T) + .25) + (S.spinV || 0) * dt;
@@ -667,13 +673,7 @@ function step(dt) {
     bull.body.rotation.x = pitch * (mode === 'ride' ? 1.1 : .55); bull.body.rotation.z = roll * (mode === 'ride' ? .9 : .35);
     bull.body.position.y = Math.max(0, -pitch) * .22 + (S.hop || 0) - (mode === 'ride' ? (S.coil || 0) * .13 : 0);
     const sq = Math.min(1, (S.hop || 0) * 1.5); bull.body.scale.set(1 + .05 * sq, 1 - .09 * sq + .06 * (S.coil || 0), 1 + .05 * sq);
-    const tuck = (S.hop || 0) * 1.6; const trot = T * (6 + 4 * I);
-    for (const [k, ph] of [['fL', 0], ['hR', 0], ['fR', Math.PI], ['hL', Math.PI]]) {
-      const lg = bull.legs[k]; lg.up.rotation.x = .55 * Math.sin(trot + ph) * (lg.hind ? -1 : 1) - pitch * .3 - tuck * (lg.hind ? -.5 : .8);
-      lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * (lg.hind ? -.8 : .8);
-    }
-    bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
-    bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) + roll * .4;
+    const trot = T * (6 + 4 * I); gallop(trot, 1, T);
     const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.06, 120, .04); }
   }
   // rider counters the bull
@@ -693,27 +693,50 @@ function step(dt) {
   S.ride = S.t + (mode === 'ride' ? S.bonus : 0);
   puffStep(dt); updHud();
 }
+// legs, tail and head of the horse; amp 0 = standing
+function gallop(trot, amp, T) { const pitch = S.pitch, roll = S.roll, tuck = (S.hop || 0) * 1.6;
+  for (const [k, ph] of [['fL', 0], ['hR', 0], ['fR', Math.PI], ['hL', Math.PI]]) {
+    const lg = bull.legs[k]; lg.up.rotation.x = .55 * amp * Math.sin(trot + ph) * (lg.hind ? -1 : 1) - pitch * .3 - tuck * (lg.hind ? -.5 : .8);
+    lg.lo.rotation.x = Math.max(0, .9 * Math.sin(trot + ph + .9)) * amp * (lg.hind ? -.8 : .8);
+  }
+  bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) * (.3 + .7 * amp) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
+  bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) * (.3 + .7 * amp) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) * (.3 + .7 * amp) + roll * .4; }
 function throwRider() {
   S.over = true; S.hype = 1.3; sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
-  detachRider(14.5);
-  banner('YEEHA!', say('THREW HIM IN ', 'THREW HER IN ') + S.ride.toFixed(1) + 's'); showOver(S.ride);
+  detachRider(14.5);   // the words land when the body does
+  S.say = ['YEEHA!', say('THREW HIM IN ', 'THREW HER IN ') + S.ride.toFixed(1) + 's']; showOver(S.ride);
 }
+// what a falling body can land on: the dirt, or the club floor with the padded ring around the bull. r is how thick the body is at that point.
+const RING = [.82, .46, .225], MAT = [2.7, .34];   // the padded ring: how far out, how high, how fat. The square mat under it: half its width, its height
+function ground(x, z) { if (stageName !== 'club') return 0; const d = Math.hypot(x, z); const fl = Math.max(Math.abs(x), Math.abs(z)) < MAT[0] ? MAT[1] : .004; if (d > 1.05) return fl; const q = Math.abs(d - RING[0]); return q < RING[2] ? RING[1] + Math.sqrt(RING[2] * RING[2] - q * q) : fl; }
+const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sQ = new THREE.Quaternion();
+function solid(p, r, n) { let hit = false;
+  if (S.ft < 1.2) { mount.getWorldPosition(sA); mount.getWorldQuaternion(sQ); const R = stageName === 'club' ? .25 : .27, L = stageName === 'club' ? .5 : .6, dn = stageName === 'club' ? .34 : .36; sB.set(0, 0, 1).applyQuaternion(sQ); sA.addScaledVector(sC.set(0, 1, 0).applyQuaternion(sQ), -dn); sC.copy(p).sub(sA); const t = Math.max(-L, Math.min(L, sC.dot(sB))); sC.addScaledVector(sB, -t); const d = sC.length(); if (d < R + r * .7 && d > 1e-4) { n.copy(sC).divideScalar(d); p.addScaledVector(n, R + r * .7 - d); hit = true; } }   // the animal's back
+  if (stageName === 'club') { const d = Math.hypot(p.x, p.z) || 1e-4; if (d < 1.9) { const y = Math.min(p.y, RING[1]), a = d - RING[0], b = p.y - Math.max(0, y), q = Math.hypot(a, b) || 1e-4, w = RING[2] + r; if (q < w) { const k = (w - q) / q; n.set(a * p.x / d, b, a * p.z / d).normalize(); p.x += p.x / d * a * k; p.z += p.z / d * a * k; p.y += b * k; hit = true; } }
+    const m = MAT[0], cx = Math.max(-m, Math.min(m, p.x)), cz = Math.max(-m, Math.min(m, p.z)), dx = p.x - cx, dz = p.z - cz; if (dx || dz) { const b = p.y - Math.min(p.y, MAT[1]), q = Math.hypot(dx, b, dz); if (q < r) { const k = (r - q) / (q || 1e-4); n.set(dx, b, dz).normalize(); p.x += dx * k; p.y += b * k; p.z += dz * k; hit = true; } } else if (p.y < MAT[1] + r) { const ax = m - Math.abs(p.x), az = m - Math.abs(p.z), out = Math.min(ax, az); if (out + r < MAT[1] + r - p.y) { if (ax < az) { n.set(Math.sign(p.x), 0, 0); p.x = n.x * (m + r); } else { n.set(0, 0, Math.sign(p.z)); p.z = n.z * (m + r); } } else { p.y = MAT[1] + r; n.set(0, 1, 0); } hit = true; } }   // just inside the edge, the side is the nearer way out
+  const y = (stageName === 'club' ? .004 : 0) + r; if (p.y < y) { p.y = y; n.set(0, 1, 0); hit = true; } return hit; }
+const sC = new THREE.Vector3(), near = p => p.y < ground(p.x, p.z) + .10 || (stageName === 'club' && Math.max(Math.abs(p.x), Math.abs(p.z)) > MAT[0] - .1 && p.y < MAT[1] + .1);
 function detachRider(kick) {
-  const wp = new THREE.Vector3(); rider.root.getWorldPosition(wp); const wq = new THREE.Quaternion(); rider.root.getWorldQuaternion(wq);
+  const wp = new THREE.Vector3(), wq = new THREE.Quaternion(), club = stageName === 'club'; rider.root.getWorldPosition(wp); rider.root.getWorldQuaternion(wq);
   mount.remove(rider.root); rider.root.position.copy(wp); rider.root.quaternion.copy(wq); scene.add(rider.root);
-  S.fallV = new THREE.Vector3((S.bx || 0) * 3 + (Math.random() - .5) * 1.2, 3.4 + (kick ? 1.4 : 0), -((S.bf || 0) * 2.6 + 1.6 + (kick ? 1.2 : 0)));
-  S.spinX = -(2.6 + Math.random() * 1.6); S.spinZ = (Math.random() - .5) * 3.4; S.bounces = 0; S.shake = .9;
+  // off to one side and back, never straight at the camera or under the hooves; in the club toward the side you can see
+  const side = Math.sign(S.bx || 0) || (Math.random() < .5 ? -1 : 1), ca = .5 + .25 * Math.sin(S.t * .25), h = club ? .785 + side * (.08 + Math.random() * .20) : S.heading - side * (1.75 + Math.random() * .5), dir = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+  const vel = dir.clone().multiplyScalar((club ? 1.25 : 2.0) + Math.random() * .3 + (kick ? .15 : 0)); vel.y = 2.5 + Math.random() * .4 + (kick ? .5 : 0); if (!club) vel.addScaledVector(sB.set(Math.sin(S.heading), 0, Math.cos(S.heading)), .9);
+  document.body.classList.add('thrown'); S.ft = 0; S.fh = S.heading; S.fca = ca; S.fside = side; S.shake = .7; S.hits = 0; S.fvel = vel; S.legs = 0; S.gait = S.t * 8;
+  S.lid = null; S.body = makeFall(rider, { vel, dir, spin: 1.9 + Math.random() * 1.1, solid, near, top: club ? .68 : 0, grip: 10, bounce: club ? .20 : .15, hit: (v, at) => { S.hits++; if (S.hits === 1) { if (S.say) banner(...S.say); S.say = null; sThud(true); dustBurst(at); S.shake = Math.max(S.shake, .5); haptic(); } else if (v > 1.6 && S.hits < 5) { sThud(false); } } });
+  const hatN = rider.bones.hat || (rider.hat.visible ? rider.hat : null); S.lid = hatN ? makeHat(hatN, rider.root.scale.x, vel.clone().multiplyScalar(.7).add(sB.set((Math.random() - .5) * 1.2, 1.4, (Math.random() - .5) * 1.2)), { solid, brim: rider.bones.hat ? .15 : .21, crown: .12 }) : null; if (S.lid) S.lid.start(rider.root);
+  S.fc = null; camStep(); S.fc = { p: cam.position.clone(), l: null };
 }
 function showOver(t) {
   $('ovTime').textContent = t.toFixed(1) + 's';
   $('ovLbl').textContent = (mode === 'bull' ? say('THREW HIM IN', 'THREW HER IN') : (S.t >= 8 ? 'QUALIFIED RIDE' : 'THIS RIDE')) + (S.tricks ? '. ' + S.tricks + (S.tricks > 1 ? ' TRICKS' : ' TRICK') : '');
   trickCue(false);
-  setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1300);
+  setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1700);
 }
 function fall() {
   S.over = true; S.fell = true; S.hype = 1.3; sCheer(.5); sBite(); S.best = Math.max(S.best, S.ride); $('cue').className = '';
   detachRider(0);
-  banner(S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED. ' + S.ride.toFixed(1) + 's' : ''); showOver(S.ride);
+  S.say = [S.ride >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.ride >= 8 ? 'QUALIFIED. ' + S.ride.toFixed(1) + 's' : '']; showOver(S.ride);
 }
 function dustBurst(p) {
   S.puffT = 0;
@@ -729,14 +752,23 @@ function puffStep(dt) {
     const sc = .5 + 2.1 * k; u.sp.scale.set(sc, sc * .7, 1); u.sp.material.opacity = .5 * (1 - k); }
 }
 function fallStep(dt) {
-  puffStep(dt); S.shake = Math.max(0, S.shake - dt * 1.4); rider.update(dt, scene, { loose: S.fallV ? 1 : .25, mood: S.fallV ? { yell: 1 } : { grit: .4 } });
-  if (!S.fallV) return; S.fallV.y -= 9.8 * dt;
-  rider.root.position.addScaledVector(S.fallV, dt);
-  rider.root.rotation.x += (S.spinX || -3.2) * dt; rider.root.rotation.z += (S.spinZ || 0) * dt;
-  if (rider.root.position.y <= .25) {
-    if (S.bounces < 1 && Math.abs(S.fallV.y) > 2.2) { S.bounces++; sThud(true); rider.root.position.y = .25; S.fallV.y = Math.abs(S.fallV.y) * .34; S.fallV.x *= .55; S.fallV.z *= .55; S.spinX *= .4; S.spinZ *= .4; dustBurst(rider.root.position); S.shake = Math.max(S.shake, .45); }
-    else { rider.root.position.y = .25; if (S.puffT < 0 && S.bounces === 0) { dustBurst(rider.root.position); sThud(true); } S.fallV = null; rider.root.rotation.x = -1.35; rider.root.rotation.z *= .3; }
-  }
+  puffStep(dt); S.shake = Math.max(0, S.shake - dt * 1.4); if (!S.body) return; S.ft += dt; const f = S.ft, d = Math.exp(-f * 1.1), ease = 1 - Math.exp(-dt * 6);
+  // the animal carries on without its rider: a couple more bucks, then it settles
+  S.pitch += (.55 * Math.sin(f * 7.4) * d - S.pitch) * ease; S.roll += (.18 * Math.sin(f * 5.1) * d - S.roll) * ease; S.coil = 0; S.spinV = (S.spinV || 0) * Math.exp(-dt * 1.6);
+  if (mech) { S.hop = (S.hop || 0) * Math.exp(-dt * 4); S.yaw += S.spinV * dt; mech.pivot.rotation.set(-.1 * d + S.pitch * .7, S.yaw, S.roll * .6); mech.pivot.position.y = .58 + S.hop * .4; }
+  if (bull) { S.hop = (S.hop || 0) + (Math.max(0, Math.sin(f * 7.4 - .9)) * .30 * d - (S.hop || 0)) * ease; const run = Math.min(1, .55 + f * .8) * (1 - Math.min(1, Math.max(0, (f - 2.6) / 2.2))), sp = 4.2 * run, r = Math.hypot(S.px, S.pz);
+    let turn = S.fside * .35; if (r > 12) { const want = Math.atan2(-S.px, -S.pz) - S.heading; turn = Math.sin(want) * 1.6 + (Math.cos(want) < -.9 ? 1 : 0); } S.heading += turn * run * dt;
+    S.px += Math.sin(S.heading) * sp * dt; S.pz += Math.cos(S.heading) * sp * dt; bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading; bull.body.rotation.x = S.pitch; bull.body.rotation.z = S.roll * .9; bull.body.position.y = Math.max(0, -S.pitch) * .22 + S.hop; bull.body.scale.set(1, 1, 1);
+    S.gait += dt * (4 + 7 * run); gallop(S.gait, run, S.t + f); }
+  (mech || bull).root.updateMatrixWorld(true);
+  S.body.update(dt); if (S.lid) S.lid.update(dt); const g = S.body.landed;
+  rider.limp(dt, g < 0 ? { yell: 1, brow: .5 } : g < 1.1 ? { grit: 1 } : { smile: .55, grit: .12 }, ground);
+  // the camera turns to the rider and keeps the whole body above the score card
+  const c = S.body.center(sA), port = W < H, D = port ? 4.7 : 4.3; c.y = Math.max(.25, Math.min(c.y, 2)); if (!S.fc.l) S.fc.l = new THREE.Vector3(stageName === 'club' ? 0 : S.px, 1.4, stageName === 'club' ? 0 : S.pz);
+  const an = stageName === 'club' ? S.fca - S.fside * .25 : S.fh + Math.PI, goal = sB.set(c.x + Math.sin(an) * D, port ? 2.35 : 2.0, c.z + Math.cos(an) * D), k = Math.min(1, dt * (1.2 + 2.6 * Math.min(1, f * 1.6)));
+  if (stageName === 'club') { const q = Math.hypot(goal.x, goal.z); if (q > 5.5) { goal.x *= 5.5 / q; goal.z *= 5.5 / q; } }
+  S.fc.p.lerp(goal, k); sC.set(c.x, c.y * .55 - (port ? .42 : .05), c.z); if (!port) { const s = D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .30; sC.x += Math.cos(an) * s; sC.z -= Math.sin(an) * s; }   // sideways, the card sits on the right, so the rider goes left
+  S.fc.l.lerp(sC, Math.min(1, dt * 5));
 }
 function updHud() {
   $('time').textContent = S.ride.toFixed(1) + 's';
@@ -748,6 +780,7 @@ function updHud() {
 }
 // ---------- camera ----------
 function camStep() {
+  if (S.over && S.fc && S.fc.l) { cam.position.copy(S.fc.p); cam.lookAt(S.fc.l); if (S.shake > 0) { cam.position.x += (Math.random() - .5) * .10 * S.shake; cam.position.y += (Math.random() - .5) * .08 * S.shake; } return; }
   if (stageName === 'club') { const a = .5 + .25 * Math.sin(S.t * .25); cam.position.set(Math.sin(a) * 5.4, 2.1, Math.cos(a) * 5.4); cam.lookAt(0, 1.5, 0); }
   else { const d = new THREE.Vector3(Math.sin(S.heading), 0, Math.cos(S.heading)); cam.position.set(S.px - d.x * 5.6, 2.3, S.pz - d.z * 5.6); cam.lookAt(S.px + d.x * 1.2, 1.4, S.pz + d.z * 1.2); }
   if (S.shake > 0) { cam.position.x += (Math.random() - .5) * .14 * S.shake; cam.position.y += (Math.random() - .5) * .11 * S.shake; }
@@ -803,7 +836,11 @@ window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x
 window.__unlockTrick = t => trickUnlock(t);
 window.__rb = () => { const o = {}, v = new THREE.Vector3(); rider.root.updateWorldMatrix(true, true); for (const n of ['hips', 'head', 'handL', 'handR', 'footL', 'footR', 'shinL']) { rider.bones[n].getWorldPosition(v); o[n] = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; } rider.root.parent.getWorldPosition(v); o.mount = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return o; };
 window.__state = () => ({ t: +S.t.toFixed(2), gear: S.gear, grip: +S.grip.toFixed(3), herGrip: +S.herGrip.toFixed(3), stam: +S.stam.toFixed(2), ride: +S.ride.toFixed(2), bal: +Math.hypot(S.bx, S.bf).toFixed(3), over: S.over, stage: stageName, look, mode, streak: S.streak, bstreak: S.bstreak, ready: S.trickReady, trick: S.trick ? S.trick.n : '', tricks: S.tricks, bonus: S.bonus });
-window.__buck = doBuck; window.__leftovers = () => { const o = []; for (const k in riders) if (k !== who) riders[k].root.traverse(x => { let p = x; while (p.parent) p = p.parent; if (x.isMesh && p === scene && p !== riders[k].root) o.push(k + ':' + x.name); }); scene.traverse(x => { if (x.isMesh && x.name === 'locks') { let p = x; while (p && p !== rider.root) p = p.parent; if (!p) o.push('loose hair'); } }); let n = 0; scene.traverse(x => { if (x.isMesh) n++; }); return { who, stage: stageName, look, arm: ui === 'menu' ? +(Math.abs(rider.armHat.rotation.x) + Math.abs(rider.armHat.rotation.z) + Math.abs(rider.torso.rotation.y) + Math.abs(rider.root.rotation.x) + Math.abs(rider.root.rotation.z)).toFixed(3) : 0, left: o, meshes: n, hair: !!scene.getObjectByName('locks') }; };   // for tools/test/swap.mjs
+window.__buck = doBuck; window.__setUi = setUi; window.__throw = () => { if (!S.over) throwRider(); };
+window.__fall = () => S.body && { t: +S.ft.toFixed(2), landed: +S.body.landed.toFixed(2), done: S.body.done, kind: S.body.kind, hits: S.hits, low: S.body.points.map(p => +(p.y - ground(p.x, p.z)).toFixed(2)), c: S.body.center(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), root: rider.root.parent === scene, vis: rider.root.visible };   // for tools/test/fall.mjs
+// how deep the real skin and cloth go into the floor (metres, + = above), and how far the body moves in the next moment
+const sA2 = new THREE.Vector3(), pr0 = new THREE.Vector3(); window.__skin = () => { rider.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = { min: 9, part: '', deep: 0, n: 0, sum: [0, 0, 0] }; rider.root.traverse(m => { if (!m.isSkinnedMesh || m.userData.shadowOnly || m.name === 'beard' || m.name === 'hat' || m.name === 'hatband') return; m.skeleton.update(); const st = m.name === 'face' || m.name === 'jacket' ? 5 : 3; for (let i = 0; i < m.geometry.attributes.position.count; i += st) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); let h = v.y - ground(v.x, v.z); if (h < 0) { pr0.copy(v); solid(pr0, 0, sA2); h = -pr0.distanceTo(v); } o.n++; o.sum[0] += v.x; o.sum[1] += v.y; o.sum[2] += v.z; if (h < -.02) o.deep++; if (h < o.min) { o.min = h; o.part = m.name; } } }); o.min = +o.min.toFixed(3); o.sum = o.sum.map(x => +(x / o.n).toFixed(4)); return o; };
+window.__leftovers = () => { const o = []; for (const k in riders) if (k !== who) riders[k].root.traverse(x => { let p = x; while (p.parent) p = p.parent; if (x.isMesh && p === scene && p !== riders[k].root) o.push(k + ':' + x.name); }); scene.traverse(x => { if (x.isMesh && x.name === 'locks') { let p = x; while (p && p !== rider.root) p = p.parent; if (!p) o.push('loose hair'); } }); let n = 0; scene.traverse(x => { if (x.isMesh) n++; }); return { who, stage: stageName, look, arm: ui === 'menu' ? +(Math.abs(rider.armHat.rotation.x) + Math.abs(rider.armHat.rotation.z) + Math.abs(rider.torso.rotation.y) + Math.abs(rider.root.rotation.x) + Math.abs(rider.root.rotation.z)).toFixed(3) : 0, left: o, meshes: n, hair: !!scene.getObjectByName('locks') }; };   // for tools/test/swap.mjs
 window.__pitch = () => S.pitch;
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
