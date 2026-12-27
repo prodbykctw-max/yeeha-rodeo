@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { LOOKS } from './looks.js';
 const p = new URLSearchParams(location.search).get('fx'), want = k => p === null ? true : p.split(',').includes(k);
 export const FX = { maps: want('maps'), ao: want('ao'), rim: want('rim'), dust: want('dust') };
+// No surface may shine brighter than this. A hard spot on polished gold can go past what the picture can hold; the glow pass then spreads that one broken pixel and most of the screen goes black for a moment.
+const CAP = 'vec3 capped(vec3 c) { return vec3(c.r < 64. ? max(c.r, 0.) : 64., c.g < 64. ? max(c.g, 0.) : 64., c.b < 64. ? max(c.b, 0.) : 64.); }';
+export const capped = CAP;
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( outgoingLight.r < 64. ? max( outgoingLight.r, 0. ) : 64., outgoingLight.g < 64. ? max( outgoingLight.g, 0. ) : 64., outgoingLight.b < 64. ? max( outgoingLight.b, 0. ) : 64., diffuseColor.a );');
 export const RIM = { col: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) } };
 
 // ---- tiling grain textures: R,G = normal, B = height (0..1), A = roughness offset (.5 = none). Made once, on first use. ----

@@ -44,6 +44,8 @@ export const CSS = `
   @keyframes shout{from{opacity:0;transform:scale(1.5) rotate(3deg)}to{opacity:1;transform:scale(1) rotate(-1.4deg)}}
   .shout #sub{top:auto;bottom:calc(30px + env(safe-area-inset-bottom));font-size:min(7vw,30px);color:#fff}
   .shout #tip{visibility:hidden!important}
+  .shout.up #banner{bottom:auto;top:12%} .shout.up #sub{bottom:auto;top:calc(12% + min(24vw,12vh) + 6px)} .shout.up #tip{visibility:inherit!important}
+  @media (orientation:landscape){.shout.up #sub{top:calc(12% + 20vh + 4px)} .shout.up #banner,.shout.up #sub{left:env(safe-area-inset-left);right:52%}}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
   @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
