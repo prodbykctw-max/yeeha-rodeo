@@ -314,7 +314,7 @@ function restart() { buildWorld(); }
 let paused = false;
 function setUi(u) {
   ui = u; if (u !== 'menu') lift(0); if (u !== 'play') $('say').classList.remove('show');
-  $('menu').classList.toggle('show', u === 'menu');
+  $('menu').classList.toggle('show', u === 'menu'); document.body.classList.toggle('inmenu', u === 'menu');
   $('overCard').classList.toggle('show', u === 'over');
   const inGame = (u === 'play' || u === 'count' || u === 'over');
   $('topbar').style.visibility = inGame ? 'visible' : 'hidden';

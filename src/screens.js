@@ -27,6 +27,7 @@ export const CSS = `
   #cue.show{opacity:1;transform:scale(1)} #cue.gone{transition:none}
   #cue.show.dU{animation:nU .75s infinite alternate}#cue.show.dD{animation:nD .75s infinite alternate}
   #cue.show.dL{animation:nL .75s infinite alternate}#cue.show.dR{animation:nR .75s infinite alternate}
+  .inmenu #cue{visibility:hidden}
   #cue.good{color:#7dff9a}#cue.bad{color:#ff5a5a}
   #trickCue{position:absolute;top:calc(11% + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:min(6vw,26px);color:#2a0714;pointer-events:none;opacity:0;transition:opacity .2s}
   #trickCue span{display:inline-block;padding:6px 16px 7px;background:#ffb937;border:3px solid #2a0714;border-radius:18px 7px 16px 6px/7px 15px 6px 17px;box-shadow:4px 4px 0 rgba(0,0,0,.5);transform:rotate(-2deg)}
