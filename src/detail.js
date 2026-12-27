@@ -67,8 +67,8 @@ outgoingLight += uRimC * r * uEdge${ao ? ' * vAO' : ''} * (.35 + diffuseColor.rg
 }
 // ---- hero surfaces by tag. The face and body skin get shading and edge light only, never grain. ----
 const G = {
-  hide: { kind: 'fur', tile: 2.6, bump: .5, rough: .3, tint: .5, set: { sheen: .16, clearcoat: .04, roughness: .62 } }, ear: { kind: 'fur', tile: 4, bump: .7, rough: .2, tint: .4 },
-  hair: { kind: 'strand', tile: 2.6, bump: 1.6, rough: .4, tint: .9 }, mane: { kind: 'strand', tile: 2.2, bump: 1.6, rough: .4, tint: .9 },
+  hide: { kind: 'fur', tile: 8.5, bump: .15, rough: .22, tint: .20, set: { sheen: .10, clearcoat: .03, roughness: .56 } }, ear: { kind: 'fur', tile: 9, bump: .2, rough: .2, tint: .2 },   // horse hair is under a millimetre wide: a soft grain, never stripes
+  hair: { kind: 'strand', tile: 5, bump: 1.1, rough: .4, tint: .8 }, mane: { kind: 'strand', tile: 4.6, bump: 1.1, rough: .4, tint: .8 },
   jacket: { kind: 'garment', tile: 2.2, bump: 1.5, rough: .3, tint: .3 }, boot: { kind: 'garment', tile: 1.8, bump: .8, rough: .25, tint: .2 }, belt: { kind: 'worn', tile: 3, bump: .2, rough: .3, tint: .3 },
   denim: { kind: 'denim', tile: 5, bump: .9, rough: .15, tint: .7 }, bandana: { kind: 'denim', tile: 12, bump: .5, rough: .1, tint: .25 }, top: { kind: 'denim', tile: 16, bump: .3, rough: .1, tint: .15 },
   horn: { kind: 'strand', tile: 3, bump: .4, rough: .3, tint: .25 }, hoof: { kind: 'strand', tile: 4, bump: .5, rough: .4, tint: .3 }, felt: { kind: 'felt', tile: 6, bump: .5, rough: .2, tint: .4 },
@@ -77,7 +77,7 @@ const EDGE = { skin: .45, lips: 0, gold: .4 };
 export function dressHero(mat, tag, part) { const g = G[tag] || {}; return dress(mat, { ...g, along: tag === 'hide' && (part === 'body' || part === 'head') ? 'z' : 'y', ao: part !== undefined, rim: EDGE[tag] ?? 1 }); }
 export function setRim(look, stage, sunDir) {
   const L = LOOKS[look]; if (stage === 'club') { RIM.col.value.set(L.club.rim).multiplyScalar(look === 'bayonetta' ? 2.6 : 2.2); RIM.dir.value.set(.2, .75, -.6).normalize(); }
-  else { RIM.col.value.set(L.rodeo.sun).multiplyScalar(look === 'bayonetta' ? .7 : 1.3); RIM.dir.value.copy(sunDir).normalize(); }
+  else { RIM.col.value.set(L.rodeo.sun).multiplyScalar(look === 'bayonetta' ? .10 : .8); RIM.dir.value.copy(sunDir).normalize(); }
 }
 // ---- low dust over the arena: thicker near the ground, brighter toward the sun. Rodeo only (its fog is thin, the club's is thick). ----
 if (FX.dust) {

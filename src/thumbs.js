@@ -1,0 +1,2 @@
+// written by tools/rider/crew/thumb.mjs: how far each thumb bends (three joints and the turn across the palm, in degrees)
+export const THUMB = {"laya":{"L":{"bar":[-20.3,-0.1,62.6,55.8]},"R":{"bar":[-20.3,-0.2,62.6,55.8],"mic":[-20,4.8,66.5,54],"brim":[-22.8,-1.9,75,70.5]}},"chad":{"L":{"bar":[-22.3,-1.4,75.2,63.2]},"R":{"bar":[-22.3,-1.4,75.2,63.2],"mic":[-21,-0.5,75.5,61.6],"brim":[-22.6,-1.9,64.2,70.4]}},"theda":{"L":{"bar":[-20.3,-0.1,62.5,56]},"R":{"bar":[-20.3,-0.1,62.5,56],"mic":[-20,5,66.2,54.2],"brim":[-22.7,-1.8,75,70.5]}}};
