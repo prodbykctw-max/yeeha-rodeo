@@ -63,10 +63,11 @@ export function buildMech(look) {
 }
 
 // ---------------- CLUB ----------------
+export const mirror = { every: 1, n: 0 };   // the floor's reflection can be redrawn every other frame; it stays in the right place either way
 export function buildClub(scene, L, rng, lite) {
   const g = new THREE.Group(); scene.add(g); const C = L.club;
   if (lite) { const fl0 = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: new THREE.Color(C.floorTint), roughness: .12, metalness: .75 })); fl0.rotation.x = -Math.PI / 2; fl0.receiveShadow = true; g.add(fl0); }
-  else { const refl = new Reflector(new THREE.PlaneGeometry(40, 40), { color: new THREE.Color(C.floorTint), textureWidth: 1024, textureHeight: 1024, clipBias: .003 }); refl.rotation.x = -Math.PI / 2; g.add(refl); }
+  else { const refl = new Reflector(new THREE.PlaneGeometry(40, 40), { color: new THREE.Color(C.floorTint), textureWidth: 1024, textureHeight: 1024, clipBias: .003, multisample: 0 }); refl.rotation.x = -Math.PI / 2; g.add(refl); const draw = refl.onBeforeRender; refl.onBeforeRender = function (...a) { if (mirror.n++ % mirror.every === 0) draw.apply(this, a); }; }
   const tiles = tex(1024, 1024, (x, w, h) => { x.fillStyle = '#06050a'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(90,80,120,.35)'; x.lineWidth = 2; for (let i = 0; i <= 16; i++) { x.beginPath(); x.moveTo(i * w / 16, 0); x.lineTo(i * w / 16, h); x.stroke(); x.beginPath(); x.moveTo(0, i * h / 16); x.lineTo(w, i * h / 16); x.stroke(); } for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, true); tiles.repeat.set(5, 5);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: tiles, transparent: true, opacity: .88, roughness: .25, metalness: .2 })); fl.rotation.x = -Math.PI / 2; fl.position.y = .004; fl.receiveShadow = true; g.add(fl);
   const wall = std({ color: 0x15111c, roughness: .85 });

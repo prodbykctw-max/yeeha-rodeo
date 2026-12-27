@@ -2,9 +2,19 @@
 
 Riding game for LAYA's single "Yeeha". Two stages (club mechanical bull, outdoor rodeo stallion), two looks (Bayonetta, Frazetta), two modes (ride, buck).
 
-Play: open `index.html` or the GitHub Pages site. Everything is in one file - no install.
+Play: the GitHub Pages site. `index.html` holds the game; the riders, horse, crowd and sound sit in `assets/` as small packs, so both have to be deployed together. Opening `index.html` straight from a folder does not work (the browser blocks the packs); use a small web server, or the single-file copy below.
 
-Build: `python3 src/gen_meshes.py` regenerates the models, `python3 src/build_v.py src/game.js game` bundles.
-After regenerating models, run `python3 src/bake_ao.py` (needs trimesh, embreex, numpy) to rebake the contact shading in `src/ao.js`.
+Build (needs `esbuild` and `three` exactly 0.187 in `src/node_modules`; newer versions change how LAYA renders):
+- `cd src && python3 build_v.py game.js` writes `index.html`.
+- `cd src && python3 build_v.py game.js somewhere/one.html` also writes one file with everything inside, for sending to people.
+
+Models: `python3 src/gen_meshes.py` regenerates the horse, `python3 src/bake_ao.py` (needs trimesh, embreex, numpy) rebakes the contact shading in `src/ao.js`, `tools/rider/` makes the riders. After any of these, rebuild the packs: `MESHOPT=<folder with node_modules/meshoptimizer> node tools/speed/pack.mjs`, then build. The packs come in two sizes: `lo` for phones, `hi` for computers. File names carry a fingerprint, so a returning visitor never mixes old and new.
+
+Speed (v32):
+- One rider and one stage load before the menu. The rest arrives while the menu is open (`warm()` in `src/game.js`), so picking only swaps what is ready.
+- Models are slimmed by `tools/speed/pack.mjs`. The horse's spots are painted on its corners, so keep the color weight high or they smear.
+- Materials share their shaders (`src/detail.js`), still scenery is merged (`src/still.js`), shadows use one simple body per rider.
+- On computers the lens blur reads the depth that is already there instead of drawing the stage again (`src/post.js`).
+- `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. `?lite=1` forces the phone version, `?lite=0` the computer version.
 
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.

@@ -1,25 +1,30 @@
 import * as THREE from 'three';
-import { buildBull } from './actors.js';
-import { buildRider, riderReady, loadRider, RIDERS } from './rider.js';
-import { buildClub, buildRodeo, buildMech } from './stages.js';
+import { buildBull, horseReady } from './actors.js';
+import { buildRider, loadRider, RIDERS } from './rider.js';
+import { LITE, pack, idle } from './data.js';
+import { buildClub, buildRodeo, buildMech, mirror } from './stages.js';
 import { makePost } from './post.js';
 import { mulberry, crowdStep, peopleReady } from './crowd.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
+import { still } from './still.js';
+import { makePace } from './pace.js';
 import { LOGO } from './brand.js';
-import { LOOP_M4A, BITE_M4A, LOOP_PRE, LOOP_LEN, HIT_DELTA } from './laya_audio.js';
 
 const q = new URLSearchParams(location.search);
 let look = q.get('look') || 'frazetta', stageName = q.get('stage') || 'club', mode = q.get('mode') || 'ride', who = RIDERS.includes(q.get('who')) ? q.get('who') : 'laya';
 let ui = 'menu';
 const CAMQ = q.get('camq') ? JSON.parse(q.get('camq')) : null;
 const MANUAL = q.get('manual') === '1';
-const LITE = q.get('lite') ? q.get('lite') === '1' : (matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
 let W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.debug.checkShaderErrors = MANUAL;   // reading back shader logs stalls the graphics chip, so only the tests do it
 const pm = new THREE.PMREMGenerator(renderer);
+// Shadow bodies: light stand-ins that are switched on only while the shadow is drawn.
+let shadowEvery = 1, shadowN = 0;
+{ const draw = renderer.shadowMap.render, on = []; renderer.shadowMap.render = function (lights, sc, c) { if (!this.autoUpdate && !this.needsUpdate) return; if (world && sc === world.scene && shadowEvery > 1 && shadowN++ % shadowEvery) return; on.length = 0; sc.traverse(o => { if (o.userData.shadowOnly) { o.visible = true; on.push(o); } }); draw.call(this, lights, sc, c); for (const o of on) o.visible = false; }; }
 
 // ---------- HUD ----------
 const css = document.createElement('style'); css.textContent = `
@@ -82,6 +87,8 @@ const css = document.createElement('style'); css.textContent = `
   #whoDots{position:absolute;left:0;right:0;bottom:-26px;display:none;justify-content:center;gap:12px}
   #whoDots i{width:11px;height:11px;border:2.5px solid #f5e9d0;border-radius:52% 48% 55% 45%;background:transparent}
   #whoDots i.on{background:#ffb937}
+  #whoDots.wait i{animation:dotW 1.1s ease-in-out infinite alternate}#whoDots.wait i:nth-child(2){animation-delay:.18s}#whoDots.wait i:nth-child(3){animation-delay:.36s}
+  @keyframes dotW{to{transform:translateY(-6px)}}
   #menu.whoStep #whoDots{display:flex}
   #menu.whoStep #brandMark,#menu.whoStep #logo{opacity:0;transition:opacity .25s}
   #brandMark,#logo{transition:opacity .25s}
@@ -118,7 +125,7 @@ const css = document.createElement('style'); css.textContent = `
     padding:18px 18px calc(20px + env(safe-area-inset-bottom));pointer-events:auto;transition:transform .32s cubic-bezier(.2,1.2,.4,1)}
   #sheet.show{transform:translate(-50%,0)}
   .shLbl{font-size:11.5px;letter-spacing:.02em;opacity:.7;margin:10px 0 6px}
-  #sheetClose{position:absolute;top:10px;right:14px;font-size:22px;opacity:.7;cursor:pointer;padding:4px 8px}
+  #sheetClose{position:absolute;z-index:2;top:6px;right:8px;min-width:46px;min-height:46px;display:flex;align-items:center;justify-content:center;opacity:.7;cursor:pointer}
   #buckBtn{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;
     display:none;align-items:center;justify-content:center;font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;
     background:#ffb937;border:3.5px solid #2a0714;border-radius:52% 48% 50% 50%/49% 53% 47% 51%;
@@ -206,62 +213,70 @@ let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
 function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, stam: 1, cool: 0, over: false, fell: false, best: S ? S.best : 0, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: 1.1, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, spinM: 0, coil: 0, cueHot: false, earned: 0, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, trickReady: false, trick: null, tricks: 0, bonus: 0, shaky: false, lastTrick: '' }; }
 // ---------- worlds ----------
-// Each stage and look is built once and kept. A new ride puts everything back where it started; it never rebuilds.
-const worlds = new Map(), KEEP = 2;
+// Each stage and look is built once and kept, and so is each rider. Picking one only moves things that are already there.
+const worlds = new Map(), KEEP = 4, riders = {};
 const wkey = (st, lk) => st + '|' + lk;
+let noEnv = null;   // black surroundings, same size as the real ones, so a material is only ever built one way
+const snap = root => { const h = []; root.traverse(o => h.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()])); return h; };
+const putBack = h => { for (const [o, p, x, r, s] of h) { if (o.parent !== p && p) p.add(o); o.position.copy(x); o.quaternion.copy(r); o.scale.copy(s); } };
+const PUFF = (() => { const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d'), pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(pc); })();
 function makeWorld(st, lk) {
-  const scene = new THREE.Scene(), L = LOOKS[lk], rng = mulberry(7), stageObj = st === 'club' ? buildClub(scene, L, rng, LITE) : buildRodeo(scene, L, rng, LITE);
-  const env = pm.fromScene((stageObj && stageObj.envScene) || scene, .02, .1, 200); scene.environment = env.texture;
-  scene.environmentIntensity = st === 'club' ? .35 : (lk === 'bayonetta' ? .45 : .5);
+  const scene = new THREE.Scene(), L = LOOKS[lk], rng = mulberry(7), stageObj = st === 'club' ? buildClub(scene, L, rng, LITE) : buildRodeo(scene, L, rng, LITE); still(scene, stageObj.g);
+  if (!noEnv) noEnv = pm.fromScene(new THREE.Scene(), .02, .1, 200); scene.environment = noEnv.texture; scene.environmentIntensity = 0;
   let mech = null, bull = null, mount;
-  if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; }
+  if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; still(scene, mech.pivot, [mech.seat]); still(scene, mech.root, [mech.pivot]); }
   else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; }
-  const rider = buildRider(lk, LITE, who); mount.add(rider.root); let puffs;
-  const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d');
-  const pg2 = px.createRadialGradient(64, 64, 0, 64, 64, 64); pg2.addColorStop(0, 'rgba(236,216,186,.85)'); pg2.addColorStop(1, 'rgba(236,216,186,0)'); px.fillStyle = pg2; px.fillRect(0, 0, 128, 128);
-  const pt = new THREE.CanvasTexture(pc); puffs = [];
-  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
+  const puffs = []; for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
   const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.09, .45, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.32, contrast: 1.16, vig: .3 }); }
-  const home = []; (mech || bull).root.traverse(o => home.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
-  return { st, lk, who, scene, L, Lp, stageObj, env, mech, bull, mount, rider, puffs, home, used: 0 };
+  return { st, lk, scene, L, Lp, stageObj, env: null, mech, bull, mount, puffs, home: snap((mech || bull).root), used: 0, did: 0 };
 }
+function lightWorld(w) {   // photograph the empty stage once, for reflections
+  if (w.env) return; const beast = (w.mech || w.bull).root; beast.visible = false;
+  setRim(w.lk, w.st, w.stageObj.sunDir); w.env = pm.fromScene(w.stageObj.envScene || w.scene, .02, .1, 200); w.scene.environment = w.env.texture; w.scene.environmentIntensity = w.st === 'club' ? .35 : (w.lk === 'bayonetta' ? .45 : .5);
+  beast.visible = true; if (world) setRim(world.lk, world.st, world.stageObj.sunDir); }
 function freeWorld(w) {
-  const mats = new Set(); for (const sc of [w.scene, w.stageObj && w.stageObj.envScene]) if (sc) sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh || (o.isLight && o.dispose)) o.dispose(); });
-  for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); w.env.dispose();
+  for (const k in riders) { const r = riders[k].root; if (r.parent && r.parent !== (world && world.mount)) { let p = r; while (p.parent) p = p.parent; if (p === w.scene) r.parent.remove(r); } }
+  const mats = new Set(); for (const sc of [w.scene, w.stageObj && w.stageObj.envScene]) if (sc) sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o.isInstancedMesh || (o.isLight && o.dispose)) o.dispose(); });
+  for (const m of mats) { for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== PUFF) v.dispose(); } m.dispose(); } if (w.scene.background && w.scene.background.isTexture) w.scene.background.dispose(); if (w.env) w.env.dispose();
 }
-function getWorld(st, lk) {
-  let w = worlds.get(wkey(st, lk)); if (!w) { w = makeWorld(st, lk); worlds.set(wkey(st, lk), w); } w.used = performance.now(); return w;
-}
-function trim(cur) { while (worlds.size > KEEP) { let o = null; for (const [k, w] of worlds) if (w !== cur && (!o || w.used < o[1].used)) o = [k, w]; worlds.delete(o[0]); freeWorld(o[1]); } }
-function compileWorld(w, wait) { // same target and tone settings as the real frame, or the shaders would be built twice
-  renderer.setRenderTarget(post.comp.readBuffer); try { return wait ? renderer.compileAsync(w.scene, cam) : renderer.compile(w.scene, cam); } finally { renderer.setRenderTarget(null); }
-}
-let warming = false;
-async function warmOther() { // while the menu is up, get the other stage ready so switching to it does not stall
-  const st = stageName === 'club' ? 'rodeo' : 'club', lk = look, idle = () => new Promise(r => setTimeout(r, 30)), have = worlds.get(wkey(st, lk)); if (warming || MANUAL || ui !== 'menu' || (have && (have.done || have.ready))) return; warming = true;
-  try { const w = getWorld(st, lk); trim(world); setRim(look, stageName, world.stageObj && world.stageObj.sunDir); await idle(); if (!w.built) { await compileWorld(w, true); w.built = true; }
-    const seen = new Set(); const list = []; w.scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); list.push(t); } } });
-    for (w.tx = w.tx || 0; w.tx < list.length && ui === 'menu'; w.tx++) { renderer.initTexture(list[w.tx]); await idle(); }
-    // first draw of each piece also costs, so draw them a few at a time into a tiny hidden picture
-    const rt = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType }), ms = []; w.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isPoints) ms.push(o); });
-    for (w.mi = w.mi || 0; w.mi < ms.length && ui === 'menu' && world !== w; w.mi += 6) { const part = new Set(ms.slice(w.mi, w.mi + 6)), was = ms.map(o => [o.layers.mask, o.frustumCulled, o.visible]); ms.forEach(o => { if (part.has(o)) { o.frustumCulled = false; o.visible = true; } else o.layers.mask = 0; });
-      setRim(w.lk, w.st, w.stageObj && w.stageObj.sunDir); renderer.setRenderTarget(rt); renderer.render(w.scene, cam); renderer.setRenderTarget(null); setRim(look, stageName, world.stageObj && world.stageObj.sunDir); ms.forEach((o, k) => { [o.layers.mask, o.frustumCulled, o.visible] = was[k]; }); await idle(); }
-    rt.dispose(); if (w.mi >= ms.length) { w.done = true; window.__ready = st; } } catch (e) { console.warn(e); } warming = false;
-}
+function getWorld(st, lk) { let w = worlds.get(wkey(st, lk)); if (!w) { w = makeWorld(st, lk); worlds.set(wkey(st, lk), w); } w.used = performance.now(); return w; }
+function trim(cur) { while (worlds.size > KEEP) { let o = null; const age = w => w.used - (w.st !== stageName ? 1e12 : 0); for (const [k, w] of worlds) if (w !== cur && w !== world && (!o || age(w) < age(o[1]))) o = [k, w]; if (!o) return; worlds.delete(o[0]); WS.delete(o[0]); freeWorld(o[1]); } }
+function getRider(nm) { if (!riders[nm]) { const r = riders[nm] = buildRider(look, LITE, nm); r.home = snap(r.root); } return riders[nm]; }
+const targeted = fn => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.comp.readBuffer); try { return fn(); } finally { renderer.setRenderTarget(was); } };   // same target as the real frame, or the shaders would be built twice
+// ---- getting things ready in small steps while something else is on the screen
+const mapsOf = root => { const s = new Set(); root.traverse(o => { for (const m of [].concat(o.material || [])) { for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture) s.add(t); } } }); return [...s]; };
+const tiny = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType });
+async function firstDraws(w, root, ok) {   // the first draw of anything costs extra: spend it on a tiny hidden picture, a few pieces at a time
+  for (const t of mapsOf(root)) { if (t.image && t.version > 0) renderer.initTexture(t); await idle(6); if (!ok()) return false; }
+  const all = [], ms = []; w.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isPoints) all.push(o); }); root.traverse(o => { if ((o.isMesh || o.isSprite) && !o.userData.shadowOnly) ms.push(o); });
+  for (let i = 0; i < ms.length; i += 10) { const part = new Set(ms.slice(i, i + 10)), was = all.map(o => [o.layers.mask, o.frustumCulled, o.visible]); all.forEach(o => { if (part.has(o)) { o.frustumCulled = false; o.visible = true; } else o.layers.mask = 0; });
+    setRim(w.lk, w.st, w.stageObj.sunDir); renderer.setRenderTarget(tiny); renderer.render(w.scene, cam); renderer.setRenderTarget(null); setRim(world.lk, world.st, world.stageObj.sunDir); all.forEach((o, k) => { [o.layers.mask, o.frustumCulled, o.visible] = was[k]; }); await idle(6); if (!ok()) return false; }
+  return true; }
+const RS = new Map();   // rider + stage + look -> promise that it is ready to show with no wait
+function readyRider(nm, w) { const k = nm + '|' + w.st + '|' + w.lk; if (!RS.has(k)) RS.set(k, (async () => { await loadRider(nm); const r = getRider(nm), seated = r.root.parent; if (seated && seated !== w.mount && r === rider) return;   // the one on screen stays put
+    r.wear(w.lk); const built = targeted(() => renderer.compileAsync(r.root, cam, w.scene)); r.wear(look); await built; if (r === rider) return; r.wear(w.lk);
+    const spot = new THREE.Group(); spot.position.y = -500; w.scene.add(spot); if (r.root.parent) r.root.parent.remove(r.root); spot.add(r.root); r.root.updateMatrixWorld(true); await firstDraws(w, r.root, () => r !== rider); if (r.root.parent === spot) spot.remove(r.root); w.scene.remove(spot); r.wear(look); })().catch(x => { RS.delete(k); throw x; })); return RS.get(k); }
+const WS = new Map();
+function readyWorld(st, lk) { const k = wkey(st, lk), have = worlds.get(k); if (have && WS.has(k)) return WS.get(k); const p = (async () => { if (st === 'rodeo') await horseReady(); await peopleReady; const w = getWorld(st, lk); trim(w); await idle(6); await targeted(() => renderer.compileAsync(w.scene, cam)); lightWorld(w); await idle(6); return w; })(); WS.set(k, p); p.catch(() => WS.delete(k)); return p; }
+let warming = 0;
+async function warm() {   // while the menu is up: first the other two riders, then the other stage, then the other look for the stage that was picked
+  if (warming || MANUAL || q.get('nowarm')) return; warming = 1; const menu = () => ui === 'menu', key = () => stageName + look + who;
+  try { for (const nm of RIDERS) if (nm !== who && menu()) await readyRider(nm, world);
+    window.__ready = 'riders'; pack('sound', false).catch(() => {});
+    const st2 = stageName === 'club' ? 'rodeo' : 'club', lk2 = look === 'bayonetta' ? 'frazetta' : 'bayonetta', order = menuStep < 4 ? [[st2, look], [stageName, lk2]] : [[stageName, look], [stageName, lk2]];
+    for (const [st, lk] of order) { const k0 = key(); if (!menu()) break; const w = await readyWorld(st, lk); if (!w.done && menu() && world !== w) { w.done = await firstDraws(w, w.scene, () => menu() && world !== w); } if (menu() && w !== world) await readyRider(who, w); if (key() !== k0) break; }
+    window.__ready = 'all'; } catch (x) { console.warn(x); } warming = 0; }
 let world = null;
-function swapRider(w) {   // same stage, different rider: take the old one off the animal, seat the new one
-  const old = w.rider; if (old.root.parent) old.root.parent.remove(old.root); old.root.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
-  w.rider = buildRider(w.lk, LITE, who); w.mount.add(w.rider.root); w.who = who; w.home = []; (w.mech || w.bull).root.traverse(o => w.home.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()])); }
 function buildWorld() {
-  const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w); if (w.who !== who) swapRider(w);
-  ({ scene, L, stageObj, mech, bull, mount, rider } = w); window.__puffs = w.puffs;
-  for (const [o, p, x, r, s] of w.home) { if (o.parent !== p && p) p.add(o); o.position.copy(x); o.quaternion.copy(r); o.scale.copy(s); }
+  const w = getWorld(stageName, look), fresh = w !== world; world = w; trim(w);
+  ({ scene, L, stageObj, mech, bull, mount } = w); window.__puffs = w.puffs;
+  const r = getRider(who); if (rider && rider !== r && rider.root.parent) rider.root.parent.remove(rider.root); rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
+  RS.set(who + '|' + w.st + '|' + w.lk, Promise.resolve()); putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root);
   rider.reset(); for (const u of w.puffs) u.sp.visible = false;
   renderer.toneMappingExposure = stageName === 'rodeo' ? (look === 'bayonetta' ? .85 : .88) : 1.0;
-  setRim(look, stageName, stageObj && stageObj.sunDir);
-  if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix();
-  const px = renderer.getPixelRatio(); if (!post) post = makePost(renderer, scene, cam, Math.round(W * px), Math.round(H * px), LITE);
-  if (fresh) { post.use(scene, w.Lp); post.bokeh.enabled = !LITE && stageName !== 'rodeo'; if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = stageName === 'rodeo' ? (L.focus || 6) : 5.4; if (!w.ready) { w.ready = true; compileWorld(w, false); } }
+  setRim(look, stageName, stageObj.sunDir);
+  setCam(); if (!w.env) lightWorld(w);
+  if (fresh) { post.use(scene, w.Lp); post.focus(!LITE && stageName !== 'rodeo'); if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = stageName === 'rodeo' ? (L.focus || 6) : 5.4; }
   S = newState();
   syncSegs();
   $('stamWrap').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
@@ -271,6 +286,7 @@ function buildWorld() {
   $('tip').textContent = mode === 'bull' ? 'drag spins her. buck on the dip.' : 'lean where the arrow points';
   banner('', ''); updHud();
 }
+function setCam() { if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (!post) post = makePost(renderer, new THREE.Scene(), cam, Math.round(W * px), Math.round(H * px), LITE); }
 function banner(big, small) { $('banner').textContent = big; $('banner').classList.toggle('show', !!big); $('sub').textContent = small; $('sub').classList.toggle('show', !!small); }
 
 // ---------- sound ----------
@@ -322,9 +338,10 @@ function initAudio() {
   crowdG = AC.createGain(); crowdG.gain.value = .028;
   src.connect(bp); bp.connect(crowdG); crowdG.connect(master); src.start();
   musicG = AC.createGain(); musicG.gain.value = MUSIC_VOL; musicG.connect(master);
-  const b64buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const part = (p, [at, n]) => p.bin.slice(p.at + at, p.at + at + n);
   const synthFallback = () => { try { const mb = renderMusic(AC); const ms = AC.createBufferSource(); ms.buffer = mb; ms.loop = true; ms.connect(musicG); ms.start(); musicT0 = AC.currentTime; window.__music = { src: 'synth' }; } catch (e) { window.__music = { err: String(e) }; } };
-  AC.decodeAudioData(b64buf(LOOP_M4A)).then(buf => {
+  const snd = pack('sound', false);
+  snd.then(p => AC.decodeAudioData(part(p, p.meta.loop))).then(async buf => { const { pre: LOOP_PRE, len: LOOP_LEN, delta: HIT_DELTA } = (await snd).meta;
     // anchor on the downbeat hit right after "biscuit" (decoders differ on AAC lead-in), then loop exactly 4 bars
     const d = buf.getChannelData(0), sr = buf.sampleRate; let pk = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
     let hit = -1; for (let i = Math.round(.25 * sr), e = Math.min(d.length, Math.round(.75 * sr)); i < e; i++) if (Math.abs(d[i]) > pk * .5) { hit = i; break; }
@@ -333,7 +350,7 @@ function initAudio() {
     const t0 = AC.currentTime + .05; src.start(t0, ls); musicT0 = t0;
     window.__music = { src: 'yeeha', loopStart: +ls.toFixed(4), loopEnd: +le.toFixed(4), dur: +buf.duration.toFixed(3), sr };
   }).catch(synthFallback);
-  AC.decodeAudioData(b64buf(BITE_M4A)).then(b => { biteBuf = b; window.__biteDur = +b.duration.toFixed(3); }).catch(() => {});
+  snd.then(p => AC.decodeAudioData(part(p, p.meta.bite))).then(b => { biteBuf = b; window.__biteDur = +b.duration.toFixed(3); }).catch(() => {});
 }
 function sBurst(dur, freq, gain, type) {
   if (!AC) return; const t0 = AC.currentTime;
@@ -465,7 +482,8 @@ function syncSegs() {
 }
 const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, swapping = false;
 function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === who)); }
-async function setWho(step) { if (swapping || ui !== 'menu') return; swapping = true; const nw = RIDERS[(RIDERS.indexOf(who) + step + RIDERS.length) % RIDERS.length]; await loadRider(nw); who = nw; buildWorld(); whoDots(); swapping = false; }
+async function setWho(step) { if (swapping || ui !== 'menu') return; swapping = true; const nw = RIDERS[(RIDERS.indexOf(who) + step + RIDERS.length) % RIDERS.length], slow = setTimeout(() => $('whoDots').classList.add('wait'), 200);
+  try { await readyRider(nw, world); who = nw; buildWorld(); whoDots(); } catch (x) { console.warn(x); } clearTimeout(slow); $('whoDots').classList.remove('wait'); swapping = false; }
 function showStep(n) { menuStep = n; picking = false; $('playBtn').style.display = n === 0 ? '' : 'none'; $('menu').classList.toggle('whoStep', STEPS[n - 1] === 'who'); whoDots();
   document.querySelectorAll('#menu .segRow.pick').forEach(r => { r.classList.toggle('cur', n > 0 && r.dataset.k === STEPS[n - 1]); r.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); }); }
 document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click', () => {
@@ -474,13 +492,16 @@ document.querySelectorAll('.segRow .seg').forEach(s => s.addEventListener('click
     if (k === 'mode') mode = v; else if (k === 'stage') stageName = v; else if (k === 'look') look = v;
     setTimeout(() => { if (menuStep < STEPS.length) showStep(menuStep + 1); else startRide(); }, 220); return; }
   if (k === 'mode' && v !== mode) { mode = v; buildWorld(); }
-  else if (k === 'stage' && v !== stageName) { stageName = v; buildWorld(); }
-  else if (k === 'look' && v !== look) { look = v; buildWorld(); }
+  else if ((k === 'stage' && v !== stageName) || (k === 'look' && v !== look)) { const st = k === 'stage' ? v : stageName, lk = k === 'look' ? v : look; if (starting) return; starting = true;
+    readyWorld(st, lk).then(w => readyRider(who, w)).catch(x => console.warn(x)).then(() => { starting = false; stageName = st; look = lk; buildWorld(); syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui); }); return; }
   else if (k === 'snd') { sndOn = v === 'on'; if (master) master.gain.value = sndOn ? .8 : 0; }
   syncSegs(); if (ui !== 'menu' && ui !== 'count') setUi(ui);
 }));
-function startRide() {
-  initAudio(); buildWorld(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
+let starting = false;
+async function startRide() {
+  initAudio(); if (starting) return; starting = true; const slow = setTimeout(() => { $('sub').textContent = 'SADDLING UP'; $('sub').classList.add('show'); }, 250);
+  try { const w = await readyWorld(stageName, look); await readyRider(who, w); } catch (x) { console.warn(x); } clearTimeout(slow); starting = false;
+  buildWorld(); trickCue(false); setUi('count'); $('sheet').classList.remove('show'); paused = false;
   banner('', mode === 'bull' ? 'SPIN HER DIZZY. BUCK WHEN SHE DIPS.' : 'LEAN WHERE THE ARROW POINTS');
   const seq = ['3', '2', '1', 'RIDE!']; let k = 0;
   const tick = () => {
@@ -730,6 +751,11 @@ function camStep() {
   else { const d = new THREE.Vector3(Math.sin(S.heading), 0, Math.cos(S.heading)); cam.position.set(S.px - d.x * 5.6, 2.3, S.pz - d.z * 5.6); cam.lookAt(S.px + d.x * 1.2, 1.4, S.pz + d.z * 1.2); }
   if (S.shake > 0) { cam.position.x += (Math.random() - .5) * .14 * S.shake; cam.position.y += (Math.random() - .5) * .11 * S.shake; }
 }
+// ---------- pace ----------
+const scale = k => { const px = (LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * k; renderer.setPixelRatio(px); renderer.setSize(W, H); if (post) post.size(Math.round(W * px), Math.round(H * px)); };
+const turns = n => { shadowEvery = mirror.every = n; shadowN = 0; mirror.n = 1; };   // 2 = shadows one frame, floor reflection the next
+const pace = makePace(LITE ? [[() => { shadowEvery = 2; }, () => { shadowEvery = 1; }], [() => scale(.85), () => scale(1)], [() => post.lean(1), () => post.lean(0)], [() => scale(.7), () => scale(.85)]]
+  : [[() => turns(2), () => turns(1)], [() => post.lean(1), () => post.lean(0)], [() => scale(.75), () => scale(1)], [() => post.lean(2), () => post.lean(1)], [() => scale(.55), () => scale(.75)]]);
 // ---------- loop ----------
 let lastT = performance.now(), acc = 0;
 const STEP = 1 / 60;
@@ -757,13 +783,21 @@ function frame() {
     for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
   }
   drawTrail();
+  if (!MANUAL && !document.hidden) { if (warming || starting || swapping || paused) pace.calm(20); else pace.tick(now); }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); });
-Promise.all([riderReady, peopleReady, loadRider(who)]).then(() => { buildWorld(); if (MANUAL || q.get('play') === '1') { ui = 'play'; setUi('play'); } else { setUi('menu'); } frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warmOther(); }, 1500); });
+addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); pace.calm(30); });
+const rope = p => { const r = document.getElementById('rope'); if (r) r.style.strokeDashoffset = 100 - p; };
+(async () => {   // the menu opens as soon as one stage and one rider are ready; the rest arrives behind it
+  rope(30); const all = MANUAL || q.get('play') === '1'; setCam();
+  await Promise.all([peopleReady, loadRider(who), stageName === 'rodeo' || all ? horseReady() : 0, ...(all ? RIDERS.map(loadRider) : [])]); rope(60); await idle(16);
+  if (MANUAL) buildWorld(); else { const w = await readyWorld(stageName, look); rope(85); const r = getRider(who); r.wear(look); await targeted(() => renderer.compileAsync(r.root, cam, w.scene)); rope(95); buildWorld(); post.comp.render(); }
+  if (all) { ui = 'play'; setUi('play'); } else setUi('menu'); const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 400); }
+  frame(); window.__ok = true; setInterval(() => { if (ui === 'menu') warm(); }, 700);
+})();
 window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
-window.__info = () => renderer.info.render;
+window.__info = () => renderer.info.render; window.__gl = renderer; Object.defineProperty(window, '__post', { get: () => post }); window.__pace = () => [pace.level, +pace.ms.toFixed(1), renderer.getPixelRatio()]; window.__scn = () => scene; window.__warm = () => [window.__ready, [...worlds.values()].map(w => w.st + '|' + w.lk + (w.done ? ' ready' : '')).join(), [...RS.keys()].join()];
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });
 window.__unlockTrick = t => trickUnlock(t);
 window.__rb = () => { const o = {}, v = new THREE.Vector3(); rider.root.updateWorldMatrix(true, true); for (const n of ['hips', 'head', 'handL', 'handR', 'footL', 'footR', 'shinL']) { rider.bones[n].getWorldPosition(v); o[n] = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; } rider.root.parent.getWorldPosition(v); o.mount = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return o; };

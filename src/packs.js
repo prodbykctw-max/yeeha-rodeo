@@ -1,0 +1,2 @@
+// written by tools/speed/pack.mjs
+export const PACKS = {"laya.hi":"laya.hi.d1e59494.bin","laya.lo":"laya.lo.60c1374c.bin","chad.hi":"chad.hi.e109720e.bin","chad.lo":"chad.lo.02fa431a.bin","theda.hi":"theda.hi.d70d5f3a.bin","theda.lo":"theda.lo.2ec4bc51.bin","people.hi":"people.hi.ed990842.bin","people.lo":"people.lo.a64dd07a.bin","horse.hi":"horse.hi.20d4f00d.bin","horse.lo":"horse.lo.d784ef95.bin","sound":"sound.eaa36853.bin"};
