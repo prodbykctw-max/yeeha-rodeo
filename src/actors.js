@@ -1,12 +1,9 @@
 import * as THREE from 'three';
-import { MESH_META, MESH_B64 } from './meshes.js';
-import { AO_B64 } from './ao.js';
+import { pack } from './data.js';
 import { dressHero } from './detail.js';
-const raw = Uint8Array.from(atob(MESH_B64), c => c.charCodeAt(0));
+let META = null, BIN = null, AT = 0; export const horseReady = () => pack('horse').then(p => { META = p.meta.meshes; BIN = p.bin; AT = p.at; });
 const S2L = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
 const LUT = new Float32Array(256).map((_, i) => S2L(i));
-const META = Object.fromEntries(MESH_META.map(m => [m.name, m]));
-const AO = {}; { const b = Uint8Array.from(atob(AO_B64), c => c.charCodeAt(0)); let o = 0; for (const m of MESH_META) { const n = m.v[1] / 12; AO[m.name] = b.subarray(o, o += n); } }
 export function matFor(tag, look) {
   const P = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ vertexColors: true, color: 0xffffff }, o));
   const gloss = look === 'bayonetta' ? 1 : 0;   // Bayonetta = glossier, sleeker; Frazetta = matte, earthy
@@ -29,17 +26,13 @@ export function matFor(tag, look) {
     default: return P({ roughness: .6 });
   }
 }
+const geos = {};
 export function meshFor(name, look) {
-  const e = META[name], g = new THREE.BufferGeometry();
-  const f32 = (o) => new Float32Array(raw.slice(o[0], o[0] + o[1]).buffer);
-  g.setAttribute('position', new THREE.BufferAttribute(f32(e.v), 3)); g.setAttribute('normal', new THREE.BufferAttribute(f32(e.n), 3));
-  const c8 = raw.subarray(e.c[0], e.c[0] + e.c[1]), col = new Float32Array(c8.length); for (let i = 0; i < c8.length; i++) col[i] = LUT[c8[i]];
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('ao', new THREE.BufferAttribute(AO[name], 1, true));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(raw.slice(e.f[0], e.f[0] + e.f[1]).buffer), 1));
-  const mats = [], idx = {}; e.groups.forEach(([tag, start, count]) => { if (!(tag in idx)) { idx[tag] = mats.length; mats.push(dressHero(matFor(tag, look), tag, name)); } g.addGroup(start, count, idx[tag]); });
-  const m = new THREE.Mesh(g, mats); m.castShadow = true; m.receiveShadow = true;
-  const grp = new THREE.Group(); grp.add(m); grp.position.set(...e.pivot); return grp;
+  const e = META[name]; if (!geos[name]) { const g = new THREE.BufferGeometry(), s = new THREE.BufferGeometry(), all = new Uint16Array(BIN, AT + e.ix, e.ni), c8 = new Uint8Array(BIN, AT + e.c, e.n * 3), col = new Float32Array(c8.length); for (let i = 0; i < c8.length; i++) col[i] = LUT[c8[i]];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BIN, AT + e.v, e.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int16Array(BIN, AT + e.nr, e.n * 3), x => x / 32767), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('ao', new THREE.BufferAttribute(new Uint8Array(BIN, AT + e.ao, e.n), 1, true));
+    g.setIndex(new THREE.BufferAttribute(all.subarray(0, e.sh[0]), 1)); e.groups.forEach(([, start, count], i) => g.addGroup(start, count, i)); s.setAttribute('position', g.attributes.position); s.setIndex(new THREE.BufferAttribute(all.subarray(e.sh[0], e.sh[0] + e.sh[1]), 1)); geos[name] = [g, s]; }
+  const [g, s] = geos[name], m = new THREE.Mesh(g, e.groups.map(([tag]) => dressHero(matFor(tag, look), tag, name))), c = new THREE.Mesh(s, new THREE.MeshBasicMaterial()); m.receiveShadow = true; c.castShadow = true; c.visible = false; c.userData.shadowOnly = true;
+  const grp = new THREE.Group(); grp.add(m, c); grp.position.set(...e.pivot); return grp;
 }
 const sub = (a, b) => a.map((x, i) => x - b[i]);
 export function buildBull(look) {

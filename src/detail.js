@@ -38,32 +38,32 @@ export function dress(mat, o) {
   o = { tile: 4, bump: 0, rough: 0, tint: 0, ...o };   // anything left out means none (a missing number used to break the shader)
   const maps = FX.maps && o.kind, ao = FX.ao && o.ao, rim = FX.rim && o.rim; if (!maps && !ao && !rim) return mat;
   if (maps && o.set) mat.setValues(o.set);
-  const n = x => (+x).toFixed(4);
+  const num = { uTile: { value: o.tile }, uBump: { value: o.bump }, uRough: { value: o.rough }, uTint: { value: o.tint }, uEdge: { value: +o.rim || 0 } };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uRimC: RIM.col, uRimD: RIM.dir }); if (maps) s.uniforms.uGrain = { value: grain(o.kind) };
+    Object.assign(s.uniforms, num, { uRimC: RIM.col, uRimD: RIM.dir }); if (maps) s.uniforms.uGrain = { value: grain(o.kind) };
     s.vertexShader = 'varying vec3 vOP, vON;\n' + (ao ? 'attribute float ao; varying float vAO;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;' + (ao ? ' vAO = ao;' : ''));
-    let f = 'varying vec3 vOP, vON; uniform vec3 uRimC, uRimD;\n' + (maps ? 'uniform sampler2D uGrain; uniform mat3 normalMatrix;\n' : '') + (ao ? 'varying float vAO;\n' : '') + s.fragmentShader;
+    let f = 'varying vec3 vOP, vON; uniform vec3 uRimC, uRimD; uniform float uTile, uBump, uRough, uTint, uEdge;\n' + (maps ? 'uniform sampler2D uGrain; uniform mat3 normalMatrix;\n' : '') + (ao ? 'varying float vAO;\n' : '') + s.fragmentShader;
     if (maps) {
       const uvx = o.along === 'z' ? 'vOP.yz' : 'vOP.zy';
       f = f.replace('#include <color_fragment>', `#include <color_fragment>
-vec3 gN; float gH, gR; { ${o.flat ? `vec4 a = texture2D(uGrain, vOP.xy * ${n(o.tile)});${o.lite ? ' gN = vec3((a.xy - .5) * 2., 0.); gH = a.z; gR = a.w;' : ` vec4 b = texture2D(uGrain, vOP.yx * ${n(o.tile * .23)} + .37);
+vec3 gN; float gH, gR; { ${o.flat ? `vec4 a = texture2D(uGrain, vOP.xy * uTile);${o.lite ? ' gN = vec3((a.xy - .5) * 2., 0.); gH = a.z; gR = a.w;' : ` vec4 b = texture2D(uGrain, vOP.yx * (uTile * .23) + .37);
 gN = vec3((a.xy - .5) * 1.2 + (b.xy - .5) * 1.4, 0.); gH = a.z * .5 + b.z * .5; gR = a.w * .5 + b.w * .5;`}`
-  : `vec3 w = pow(abs(normalize(vON)), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vOP * ${n(o.tile)};
+  : `vec3 w = pow(abs(normalize(vON)), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vOP * uTile;
 vec4 a = texture2D(uGrain, ${uvx.replace('vOP', 'q')}), b = texture2D(uGrain, q.xz), c = texture2D(uGrain, q.xy);
 gN = vec3(0.${o.along === 'z' ? ', a.xy - .5' : ', a.y - .5, a.x - .5'}) * w.x + vec3(b.x - .5, 0., b.y - .5) * w.y + vec3(c.xy - .5, 0.) * w.z;
 gH = a.z * w.x + b.z * w.y + c.z * w.z; gR = a.w * w.x + b.w * w.y + c.w * w.z;`} }
-diffuseColor.rgb *= 1. + (gH - .5) * ${n(o.tint)};`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (gR - .5) * ${n(o.rough)}, .06, 1.);`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize(normalMatrix * vec3(1., 0., 0.)) * gN.x * ${n(o.bump)} + normalize(normalMatrix * vec3(0., 1., 0.)) * gN.y * ${n(o.bump)} + normalize(normalMatrix * vec3(0., 0., 1.)) * gN.z * ${n(o.bump)});`)
+diffuseColor.rgb *= 1. + (gH - .5) * uTint;`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (gR - .5) * uRough, .06, 1.);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize(normalMatrix * vec3(1., 0., 0.)) * gN.x * uBump + normalize(normalMatrix * vec3(0., 1., 0.)) * gN.y * uBump + normalize(normalMatrix * vec3(0., 0., 1.)) * gN.z * uBump);`)
         .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal = normalize(mix(clearcoatNormal, normal, .6));\n#endif');
     }
     if (ao) f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vAO; reflectedLight.indirectSpecular *= vAO; reflectedLight.directDiffuse *= mix(1., vAO, .6); reflectedLight.directSpecular *= vAO;`);
     if (rim) f = f.replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition), Nw = inverseTransformDirection(normalize(vNormal), viewMatrix), Vw = inverseTransformDirection(V, viewMatrix);
 float r = pow(1. - saturate(dot(Nw, Vw)), 3.5) * saturate(dot(Nw, uRimD) * .6 + .4) * (.35 + .65 * saturate(.5 - .5 * dot(Vw, uRimD)));
-outgoingLight += uRimC * r * ${n(o.rim)}${ao ? ' * vAO' : ''} * (.35 + diffuseColor.rgb); }\n#include <opaque_fragment>`);
+outgoingLight += uRimC * r * uEdge${ao ? ' * vAO' : ''} * (.35 + diffuseColor.rgb); }\n#include <opaque_fragment>`);
     s.fragmentShader = f;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([o, maps, ao, rim]); return mat;
+  const key = [maps ? 1 : 0, o.along === 'z' ? 'z' : 'y', o.flat ? 1 : 0, o.lite ? 1 : 0, ao ? 1 : 0, rim ? 1 : 0].join('') + 'd'; mat.customProgramCacheKey = () => key; return mat;
 }
 // ---- hero surfaces by tag. The face and body skin get shading and edge light only, never grain. ----
 const G = {

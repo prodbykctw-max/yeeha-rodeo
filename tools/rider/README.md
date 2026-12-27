@@ -19,3 +19,5 @@ Work folder is `/home/claude/rp/crew` (paths are written into the scripts). Run 
 
 `all.sh "chad theda"` runs 2 to 4 and builds the game. `look.py body head chest hem` gives a quick picture without the game.
 Build with three 0.187: another version changes how LAYA renders.
+
+After any export, run `tools/speed/pack.mjs` and then build (see the main README): the game loads the packs in `assets/`, not the exported files.
