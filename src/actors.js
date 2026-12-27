@@ -27,8 +27,13 @@ export function buildBull(look) {
   const seat = new THREE.Object3D(); seat.position.set(0, 1.53, .05); body.add(seat); body.add(rigging(look, seat.position));
   // the game turns one head and one tail; the neck, the poll, the feet and the hair follow on from those
   const head = { rotation: new THREE.Euler() }, tail = { rotation: new THREE.Euler() }, lag = [0, 0, 0, 0]; let y0 = 0, x0 = 0, fy = 0, fx = 0;
+  // hooves stand on the dirt: however hard the body tips, it is lifted until the lowest hoof is on the ground
+  const J2 = n => [M.J[n][1], M.J[n][2]], HOOF = Object.keys(legs).map(k => { const [a, b] = [k[0], k[1]], U = J2(a + 'u' + b), L = J2(a + 'l' + b), F = J2(a + 'f' + b); return { l: legs[k], x: M.J[a + 'u' + b][0], U, d1: [L[0] - U[0], L[1] - U[1]], d2: [F[0] - L[0], F[1] - L[1]], toe: [[-F[0], a === 'f' ? .10 : .09], [-F[0], -.03]] }; });
+  const stand = () => { const a = body.rotation.x, r = body.rotation.z, ca = Math.cos(a), sa = Math.sin(a), cr = Math.cos(r), sr = Math.sin(r); let low = 9; for (const h of HOOF) { const q1 = h.l.up.rotation.x, q2 = q1 + h.l.lo.rotation.x, q3 = q2 + h.l.foot.rotation.x, y0 = h.U[0] + h.d1[0] * Math.cos(q1) - h.d1[1] * Math.sin(q1) + h.d2[0] * Math.cos(q2) - h.d2[1] * Math.sin(q2), z0 = h.U[1] + h.d1[0] * Math.sin(q1) + h.d1[1] * Math.cos(q1) + h.d2[0] * Math.sin(q2) + h.d2[1] * Math.cos(q2);
+      for (const t of h.toe) { const y = y0 + t[0] * Math.cos(q3) - t[1] * Math.sin(q3), z = z0 + t[0] * Math.sin(q3) + t[1] * Math.cos(q3); low = Math.min(low, ((h.x * sr + y * cr) * ca - z * sa) * body.scale.y); } } if (low + body.position.y < 0) body.position.y = -low; };
   const flex = T => { const a = head.rotation; B.neckA.rotation.set(a.x * .42, a.y * .4, a.z * .45); B.neckB.rotation.set(a.x * .30, a.y * .3, a.z * .35); B.head.rotation.set(a.x * .40, a.y * .4, a.z * .5);
     for (const k in legs) { const l = legs[k]; l.foot.rotation.x = l.hind ? -l.lo.rotation.x * .95 - l.up.rotation.x * .25 : l.lo.rotation.x * .70 - l.up.rotation.x * .20; }
+    stand();
     const t = tail.rotation; lag[0] += (t.x - lag[0]) * .16; lag[1] += (t.z - lag[1]) * .16; lag[2] += (lag[0] - lag[2]) * .16; lag[3] += (lag[1] - lag[3]) * .16; B.tail.rotation.set(t.x * .75, 0, t.z * .6); B.tail2.rotation.set(lag[0] * .55 - .1, 0, lag[1] * .8); B.tail3.rotation.set(lag[2] * .45 - .1, 0, lag[3] * .9);
     const y = body.position.y - Math.sin(body.rotation.x) * 1.1, x = body.rotation.z + a.z * .5, k = (v, m) => Math.max(-m, Math.min(m, v)); fy += (k((y0 - y) * 60 * .34, 1.1) - fy) * .22; fx += (k((x - x0) * 60 * .5, .8) - fx) * .2; y0 = y; x0 = x; FLY.uFly.value.set(fx, Math.max(-.1, fy), -.12 * Math.abs(fy)); FLY.uHT.value = T; };
   flex(0); return { root, body, head, legs, tail, seat, flex };

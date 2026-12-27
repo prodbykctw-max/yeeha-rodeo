@@ -1,0 +1,5 @@
+#include <math.h>
+#include <string.h>
+// fills every pixel a triangle covers with the values of its three corners, mixed
+void ras(int S,int nt,const int*T,const float*uv,int K,const float*A,float*O,unsigned char*M){for(int t=0;t<nt;t++){const int*q=T+3*t;double x[3],y[3];for(int i=0;i<3;i++){x[i]=uv[2*q[i]];y[i]=uv[2*q[i]+1];}double d=(x[1]-x[0])*(y[2]-y[0])-(x[2]-x[0])*(y[1]-y[0]);if(fabs(d)<1e-12)continue;int x0=floor(fmin(x[0],fmin(x[1],x[2])))-1,x1=ceil(fmax(x[0],fmax(x[1],x[2])))+1,y0=floor(fmin(y[0],fmin(y[1],y[2])))-1,y1=ceil(fmax(y[0],fmax(y[1],y[2])))+1;if(x0<0)x0=0;if(y0<0)y0=0;if(x1>=S)x1=S-1;if(y1>=S)y1=S-1;
+for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){double px=i+.5,py=j+.5,b=((px-x[0])*(y[2]-y[0])-(x[2]-x[0])*(py-y[0]))/d,c=((x[1]-x[0])*(py-y[0])-(px-x[0])*(y[1]-y[0]))/d,a=1-b-c,m=fmin(a,fmin(b,c));int o=j*S+i;double e=-.9/sqrt(fabs(d));if(m<e*1.5)continue;int in=m>=-1e-9;if(!in&&M[o])continue;if(in)M[o]=1;for(int k=0;k<K;k++)O[(long)o*K+k]=a*A[(long)q[0]*K+k]+b*A[(long)q[1]*K+k]+c*A[(long)q[2]*K+k];if(!in&&!M[o])M[o]=0;}}}
