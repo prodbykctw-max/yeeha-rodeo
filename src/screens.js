@@ -42,6 +42,7 @@ export const CSS = `
   #say b{display:table;margin:0 auto 8px;padding:3px 13px 4px;font-weight:400;font-size:.62em;background:#d61f2c;color:#fff;border-radius:7px 5px 8px 4px;transform:rotate(-1.6deg);text-shadow:none}
   #say.show~#tip{visibility:hidden!important}
   #tip{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6;transition:opacity .5s}
+  @media (orientation:landscape) and (max-height:560px){#tip{left:46%}}   /* the lean words have the left side */
   /* ----- overlays ----- */
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
     background:linear-gradient(180deg,rgba(8,4,14,0) 30%,rgba(8,4,14,.5) 74%,rgba(8,4,14,.88) 100%);opacity:0;pointer-events:none;transition:opacity .3s}
