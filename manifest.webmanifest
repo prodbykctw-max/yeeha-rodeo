@@ -1,0 +1,23 @@
+{
+  "name": "Yeeha Rodeo",
+  "short_name": "Yeeha Rodeo",
+  "description": "Ride the bull or the stallion to LAYA's Yeeha.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#0b0610",
+  "theme_color": "#0b0610",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
