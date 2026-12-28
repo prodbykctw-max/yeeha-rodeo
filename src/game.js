@@ -14,7 +14,8 @@ import { setRim } from './detail.js';
 import { rodeo, rangeReady, WIND } from './rodeo.js';
 import { CSS, HTML, fitted, nameTag } from './screens.js';
 import { still } from './still.js';
-import { makePace } from './pace.js';
+import { makePace, makeEven, METER, APP } from './pace.js';
+import { makeOver, CUE } from './over.js';
 import { BAR } from './grip.js';
 import { LOGO } from './brand.js';
 
@@ -25,13 +26,15 @@ const CAMQ = q.get('camq') ? JSON.parse(q.get('camq')) : null;
 const MANUAL = q.get('manual') === '1';
 let W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
-renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
+// The page's one sheet is sharp enough for lettering. The ride itself may be drawn with fewer pixels and is stretched onto it in the last step, so changing its quality never rebuilds the sheet.
+const SHEET = Math.min(devicePixelRatio || 1, LITE ? 2 : 1.5); let fine = LITE ? 1 : SHEET;
+renderer.setPixelRatio(SHEET); renderer.setSize(W, H); document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.debug.checkShaderErrors = MANUAL;   // reading back shader logs stalls the graphics chip, so only the tests do it
 renderer.domElement.addEventListener('webglcontextrestored', async () => { await pictureAgain(); for (const w of worlds.values()) if (w.env) { const old = w.env; w.env = null; lightWorld(w); old.dispose(); } });   // the light from the sky was lost with it: photograph it again
 const pm = new THREE.PMREMGenerator(renderer);
 // Shadow bodies: light stand-ins that are switched on only while the shadow is drawn.
-let shadowEvery = 1, shadowN = 0;
+const CALM = LITE && APP ? 2 : 1; let shadowEvery = CALM, shadowN = 0;   // inside another app the shadows are drawn on every second picture from the start
 { const draw = renderer.shadowMap.render, on = []; renderer.shadowMap.render = function (lights, sc, c) { if (!this.autoUpdate && !this.needsUpdate) return; if (world && sc === world.scene && shadowEvery > 1 && shadowN++ % shadowEvery) return; on.length = 0; sc.traverse(o => { if (o.userData.shadowOnly) { o.visible = true; on.push(o); } }); draw.call(this, lights, sc, c); for (const o of on) o.visible = false; }; }
 
 // ---------- HUD ----------
@@ -39,7 +42,8 @@ const css = document.createElement('style'); css.textContent = CSS;
 document.head.appendChild(css);
 const hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = HTML;
 document.body.appendChild(hud);
-const $ = id => document.getElementById(id);
+const $ = id => id === 'cue' || id === 'cueT' ? CUE : document.getElementById(id);
+const put = (id, v) => { const e = $(id); if (e.said !== v) { e.said = v; e.textContent = v; } };   // the page is only touched when the words really change
 addEventListener('resize', () => { if (STEPS[menuStep - 1] === 'who') nameTag(who); });
 
 // ---------- world ----------
@@ -146,7 +150,7 @@ function buildWorld() {
   $('barLbl').textContent = say('HIS GRIP', 'HER GRIP'); $('tip').textContent = mode === 'bull' ? say('drag spins him. buck on the dip.', 'drag spins her. buck on the dip.') : 'swipe where the arrow points';
   banner('', ''); updHud();
 }
-function setCam() { if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (!post) post = makePost(renderer, new THREE.Scene(), cam, Math.round(W * px), Math.round(H * px), LITE); }
+function setCam() { if (!cam) cam = new THREE.PerspectiveCamera(50, 1, .1, 3000); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); if (!post) post = makePost(renderer, new THREE.Scene(), cam, Math.round(W * fine), Math.round(H * fine), LITE); }
 let lifted = ''; function lift(on, z = 0) { const land = W > H, wall = on && !land && stageName === 'club' ? 1 - z : 0, f = (land ? 38 : 54) + 9 * wall; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); lifted = ''; }   // on the club's front screen the lens opens up, so the whole neon wall is in the picture
   const x = 0, y = on ? (land ? .10 * z : .17 * (1 - z) - .08 * wall + .13 * z) : 0, k = x.toFixed(3) + y.toFixed(3) + W + H; if (k === lifted) return; lifted = k; if (x || y) cam.setViewOffset(W, H, x * W, y * H, W, H); else cam.clearViewOffset(); }
 // the big words for a big moment: down where the thumb is, as wide as the screen, so they never cover the rider
@@ -277,34 +281,26 @@ const HAS_TOUCH = 'ontouchstart' in window, DBG = q.get('debug') === '1';
 const axis = d => { const a = Math.abs(d) - DEAD; return a <= 0 ? 0 : Math.sign(d) * Math.min(1, a / (DRAG_FULL - DEAD)); };
 const IN = { start: 0, move: 0, end: 0, cancel: 0, taken: 0, lost: 0, ui: 0, held: 0 };   // what the game actually received
 // ---- swipe trail: draws every finger movement the game receives ----
-const trailC = document.createElement('canvas'); trailC.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
-document.body.insertBefore(trailC, hud); const tctx = trailC.getContext('2d'); let trail = [], flashes = [];
-function sizeTrail() { const r = Math.min(2, devicePixelRatio || 1); trailC.width = innerWidth * r; trailC.height = innerHeight * r; tctx.setTransform(r, 0, 0, r, 0, 0); }
-sizeTrail(); addEventListener('resize', sizeTrail);
-function drawTrail() { const now = performance.now(); tctx.clearRect(0, 0, innerWidth, innerHeight);
-  trail = trail.filter(p => now - p.t < 520); tctx.lineCap = 'round'; tctx.lineJoin = 'round';
-  for (let i = 1; i < trail.length; i++) { const p = trail[i], o = trail[i - 1]; if (p.s !== o.s) continue; const k = 1 - (now - p.t) / 520;
-    tctx.strokeStyle = `rgba(255,${Math.round(150 + 60 * k)},70,${.85 * k})`; tctx.lineWidth = 3 + 11 * k; tctx.shadowColor = 'rgba(255,60,140,.9)'; tctx.shadowBlur = 14 * k;
-    tctx.beginPath(); tctx.moveTo(o.x, o.y); tctx.lineTo(p.x, p.y); tctx.stroke(); }
-  flashes = flashes.filter(f => now - f.t < 560);
-  for (const f of flashes) { const k = 1 - (now - f.t) / 560; tctx.save(); tctx.translate(f.x, f.y); tctx.rotate(f.a); tctx.globalAlpha = k; tctx.shadowBlur = 16; tctx.shadowColor = '#7dff9a';
-    tctx.strokeStyle = '#7dff9a'; tctx.lineWidth = 6; tctx.beginPath(); tctx.moveTo(-14, -20 - 10 * (1 - k)); tctx.lineTo(6, 0); tctx.lineTo(-14, 20 + 10 * (1 - k)); tctx.stroke(); tctx.restore(); }
-  tctx.shadowBlur = 0; drawAim(now);
-  if (DBG && ui !== 'menu') { tctx.fillStyle = 'rgba(0,0,0,.6)'; tctx.fillRect(8, innerHeight * .62, 190, 136); tctx.fillStyle = '#fff'; tctx.font = '13px monospace';
-    ['down ' + IN.start, 'moves ' + IN.move, 'lifts ' + IN.end, 'cancels ' + IN.cancel, 'swipes taken ' + IN.taken, 'swipes lost ' + IN.lost, 'held drags ' + IN.held, 'button taps ' + IN.ui].forEach((s, i) => tctx.fillText(s, 16, innerHeight * .62 + 18 + i * 16)); } }
+let trail = [], flashes = [];
+function drawTop(now, dt) {   // the lean words, the marks and the finger trail, straight into the picture
+  over.begin(); over.cue(now, dt, ui === 'menu'); drawAim(now); over.button(now);
+  if (trail.length) trail = trail.filter(p => now - p.t < 520); if (flashes.length) flashes = flashes.filter(f => now - f.t < 560);
+  for (let i = 1; i < trail.length; i++) { const p = trail[i], o = trail[i - 1]; if (p.s !== o.s) continue; const k = 1 - (now - p.t) / 520; over.line(o.x, o.y, p.x, p.y, 3 + 11 * k, [1, (150 + 60 * k) / 255, 70 / 255], .85 * k, 14 * k); }
+  for (const f of flashes) { const k = 1 - (now - f.t) / 560, c = Math.cos(f.a), s = Math.sin(f.a), e = 20 + 10 * (1 - k), tip = [f.x + 6 * c, f.y + 6 * s]; for (const g of [-1, 1]) over.line(f.x - 14 * c - g * e * s, f.y - 14 * s + g * e * c, ...tip, 6, over.GREEN, k, 16); }
+  over.draw(); }
 // ---- the warning: three marks light up one after the other, pointing the way to swipe. Knock, knock, now.
 const AIM = { d: [1, 0], k: 0, res: null, last: 0 };
 const MARK = [[[-13, -23], [1, -13], [15, 1], [4, 10], [-15, 27], 5], [[-16, -26], [-1, -11], [13, -2], [1, 12], [-11, 24], 23], [[-12, -28], [5, -15], [17, 2], [2, 9], [-17, 25], 71]].map(([a, b, c, d, e, s]) => {   // three strokes of a fat marker, each one pulled by hand: heavy where the hand turns, thin and dry where it lifts
     const q = new Path2D(), rr = (z => () => (z = (z * 16807) % 2147483647) / 2147483647)(s * 7919), L = [], R = [], n = 15; for (const [x0, x1, x2, w0, w1] of [[a, b, c, 4.6, 6.6], [c, d, e, 6.4, 2.2]]) for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, x = u * u * x0[0] + 2 * u * t * x1[0] + t * t * x2[0], y = u * u * x0[1] + 2 * u * t * x1[1] + t * t * x2[1], tx = 2 * u * (x1[0] - x0[0]) + 2 * t * (x2[0] - x1[0]), ty = 2 * u * (x1[1] - x0[1]) + 2 * t * (x2[1] - x1[1]), l = Math.hypot(tx, ty) || 1, w = w0 + (w1 - w0) * t; L.push([x - ty / l * (w + rr() * 1.1), y + tx / l * (w + rr() * 1.1)]); R.push([x + ty / l * (w + rr() * 1.1), y - tx / l * (w + rr() * 1.1)]); }
     const P = [...L, ...R.reverse()]; P.forEach((v, i) => { const o = P[(i + 1) % P.length], m = [(v[0] + o[0]) / 2, (v[1] + o[1]) / 2]; i ? q.quadraticCurveTo(v[0], v[1], m[0], m[1]) : q.moveTo(m[0], m[1]); }); q.closePath(); return q; });
+const over = makeOver(renderer, MARK); over.size(W, H, SHEET); document.fonts.load("40px Marker").then(() => over.ready(['LEAN LEFT', 'LEAN RIGHT', 'LEAN BACK', 'LEAN FORWARD', 'HOLD ON', ...PRAISE]), () => {});
 function drawAim(now) { const dt = Math.min(.05, (now - AIM.last) / 1000); AIM.last = now; const m = mode === 'ride' && ui === 'play' && !S.over && S.move && !S.move.free && !S.trick ? S.move : null, r = AIM.res && now - AIM.res.t < 420 ? AIM.res : null; AIM.k += ((m || r ? 1 : 0) - AIM.k) * Math.min(1, dt * 14); if (AIM.k < .02) return;
   const land = W > H; AIM.sx = (AIM.sx || 0) + ((!land && S.trickReady ? 1 : 0) - (AIM.sx || 0)) * Math.min(1, dt * 9);   // the trick button is up on the right: the marks make room for it
-  const s = land ? Math.min(1.25, H / 380) : Math.min(1.7, W / 300) * (1 - .14 * AIM.sx), cx = land ? W * .23 : W * (.5 - .14 * AIM.sx), cy = land ? H * .66 : H - 178 * Math.min(1.15, H / 760), u = m ? (m.phase === 'windup' ? m.p / m.wT : 1.2) : 1.2, [dx, dy] = AIM.d, an = Math.atan2(dy, dx), k = AIM.k, c = tctx; c.save(); c.translate(cx, cy);
-  const g = c.createRadialGradient(0, 0, 6, 0, 0, 104 * s); g.addColorStop(0, `rgba(8,4,14,${.72 * k})`); g.addColorStop(.6, `rgba(8,4,14,${.46 * k})`); g.addColorStop(1, 'rgba(8,4,14,0)'); c.fillStyle = g; c.fillRect(-110 * s, -110 * s, 220 * s, 220 * s); c.rotate(an); c.lineCap = c.lineJoin = 'round';
-  if (m && S.calls <= 4 && rides < 4) { const ph = (now / 950) % 1, x0 = (-86 + 172 * Math.max(0, ph - .38)) * s, x1 = (-86 + 172 * ph) * s, a = Math.sin(Math.PI * ph) * .55 * k, q = c.createLinearGradient(x0, 0, x1, 0); q.addColorStop(0, 'rgba(255,90,150,0)'); q.addColorStop(1, `rgba(255,205,120,${a})`); c.strokeStyle = q; c.lineWidth = 30 * s; c.beginPath(); c.moveTo(x0, 0); c.lineTo(x1, 0); c.stroke(); }   // the first few calls also show the swipe itself
-  const nudge = m && m.phase === 'active' ? 9 * s : 0, col = r ? (r.good ? '#7dff9a' : '#ff5a5a') : m && $('cue').classList.contains('good') ? '#7dff9a' : '#ffd24a';
-  for (let i = 0; i < 3; i++) { const on = Math.min(1, Math.max(0, (u - .06 - i * .31) / .10)), z = s * (1 + .22 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - .06 - i * .31) / .24)))), x = (i - 1) * 42 * s + nudge; c.save(); c.translate(x, 0); c.scale(z, z); c.globalAlpha = k * .75; c.fillStyle = '#1c0410'; c.save(); c.rotate(-an); c.translate(2.2, 3.4); c.rotate(an); c.fill(MARK[i]); c.restore(); c.globalAlpha = k * (.26 + .74 * on); c.fillStyle = on > .02 || r ? col : '#f3e6d0'; c.fill(MARK[i]); c.restore(); }
-  c.restore(); }
+  const s = land ? Math.min(1.25, H / 380) : Math.min(1.7, W / 300) * (1 - .14 * AIM.sx), cx = land ? W * .23 : W * (.5 - .14 * AIM.sx), cy = land ? H * .66 : H - 178 * Math.min(1.15, H / 760), u = m ? (m.phase === 'windup' ? m.p / m.wT : 1.2) : 1.2, [dx, dy] = AIM.d, an = Math.atan2(dy, dx), k = AIM.k, ca = Math.cos(an), sa = Math.sin(an), on2 = (x, y) => [cx + x * ca - y * sa, cy + x * sa + y * ca];
+  over.patch(cx, cy, 104 * s, 104 * s, .72, .46, .6, k);
+  if (m && S.calls <= 4 && rides < 4) { const ph = (now / 950) % 1, x0 = (-86 + 172 * Math.max(0, ph - .38)) * s, x1 = (-86 + 172 * ph) * s; over.line(...on2(x0, 0), ...on2(x1, 0), 30 * s, [1, .80, .47], Math.sin(Math.PI * ph) * .55 * k, 0, 3); }   // the first few calls also show the swipe itself
+  const nudge = m && m.phase === 'active' ? 9 * s : 0, col = r ? (r.good ? over.GREEN : over.RED) : m && CUE.has('good') ? over.GREEN : over.GOLD;
+  for (let i = 0; i < 3; i++) { const on = Math.min(1, Math.max(0, (u - .06 - i * .31) / .10)), z = s * (1 + .22 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - .06 - i * .31) / .24)))), [x, y] = on2((i - 1) * 42 * s + nudge, 0); over.mark(i, x + 2.2 * z, y + 3.4 * z, z, an, over.INK, k * .75); over.mark(i, x, y, z, an, on > .02 || r ? col : over.PALE, k * (.26 + .74 * on)); } }
 let strokeN = 0;
 function beginInput(id, x, y, target) { if (target && target.closest && target.closest('#menu,#sheet,#overCard,#gearBtn,#buckBtn,#trickBtn')) return false; if (ui !== 'play' || S.over || paused) return false;
   touchId = id; touchO = [x, y]; lastM = [x, y]; touchT = performance.now(); latchUntil = 0; latchMove = null; strokeN++; trail.push({ x, y, t: touchT, s: strokeN }); return true; }
@@ -344,7 +340,7 @@ function setUi(u) {
   const inGame = (u === 'play' || u === 'count' || u === 'over');
   $('topbar').style.visibility = inGame ? 'visible' : 'hidden';
   $('tip').style.visibility = u === 'play' ? 'visible' : 'hidden';
-  $('best').textContent = S.best > 0 && u !== 'menu' ? 'BEST ' + S.best.toFixed(1) + 's' : '';
+  put('best', S.best > 0 && u !== 'menu' ? 'BEST ' + S.best.toFixed(1) + 's' : '');
   if (u === 'menu') showStep(0);
   $('stamWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
   $('gripWrap').style.display = mode === 'bull' && u === 'play' ? 'block' : 'none';
@@ -435,7 +431,8 @@ function kisses(dt) { const tr = S.trick; if (tr && tr.n === 'kiss') { const u =
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: KISS.tex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0, rotation: (i % 2 ? -1 : 1) * (.1 + .05 * i) })); rider.bones.handL.getWorldPosition(sp.position); sB.copy(cam.position).sub(sp.position).normalize(); const side = sC.set(sB.z, 0, -sB.x).normalize(), g = i % 2 ? -1 : 1; sp.position.addScaledVector(sB, .16); sp.position.y += .05; sp.userData = { v: sB.clone().multiplyScalar(.34).addScaledVector(side, .34 + .12 * (i % 3)).add(new THREE.Vector3(0, .06 + .14 * ((i * 2) % 5) / 2, 0)), t: 0, g, s: .082 + .012 * (i % 3) }; if (bull) { const v = 2.2 + 1.6 * (S.I || 0); sp.userData.v.x += Math.sin(S.heading) * v; sp.userData.v.z += Math.cos(S.heading) * v; }   /* off her hand and away to one side, never across her face */ scene.add(sp); KISS.list.push(sp); if (i === 0) sWhoosh(); } }
   KISS.list = KISS.list.filter(sp => { const d = sp.userData; d.t += dt; if (d.t > 1.7 || !sp.parent) { if (sp.parent) sp.parent.remove(sp); sp.material.dispose(); return false; } sp.position.addScaledVector(d.v, dt); const s = d.s * (.6 + .8 * d.t); { sA.setFromMatrixPosition(rider.bones.head.matrixWorld); sA.y += .07; sA.applyMatrix4(cam.matrixWorldInverse); sB.copy(sp.position).applyMatrix4(cam.matrixWorldInverse); const hx = sA.x / -sA.z, hy = sA.y / -sA.z, z = Math.max(.3, -sB.z); let dx = sB.x / z - hx, dy = sB.y / z - hy; const q = Math.hypot(dx, dy * 1.2) || 1e-6, need = .19 / -sA.z + s * 1.25 / z; if (q < need) { if (q < .01) dx = d.g * .01; const f = (need / q - 1) * Math.min(1, dt * 16) * z; sp.position.addScaledVector(sC.setFromMatrixColumn(cam.matrixWorld, 0), dx * f).addScaledVector(sC.setFromMatrixColumn(cam.matrixWorld, 1), dy * f); } }   /* and if one is about to cross her face on the screen, it slides round it */ sp.scale.set(s * SMILE_ASPECT, s, 1); sp.material.opacity = Math.min(1, d.t * 7) * Math.min(1, (1.7 - d.t) * 2.2); return true; }); }
 const TIER_AT = [0, 3, 6, 10], TIER_BTN = ['', 'TRICK', 'BIG<br>TRICK', 'CRAZY<br>TRICK'];
-function trickCue(on) { const tb = $('trickBtn'), tier = S.earned || 0; tb.innerHTML = tier > 3 ? say('HIS<br>SPECIAL', 'HER<br>SPECIAL') : TIER_BTN[tier] || 'TRICK'; tb.className = on && mode === 'ride' ? 'disp show t' + tier : 'disp'; $('buckBtn').classList.toggle('hot', !!(on && mode === 'bull')); $('buckBtn').textContent = on && mode === 'bull' ? 'TRICK' : 'BUCK'; }
+function trickCue(on) { const tb = $('trickBtn'), tier = S.earned || 0; tb.innerHTML = tier > 3 ? say('HIS<br>SPECIAL', 'HER<br>SPECIAL') : TIER_BTN[tier] || 'TRICK'; tb.className = on && mode === 'ride' ? 'disp show t' + tier : 'disp'; placeTrick(); $('buckBtn').classList.toggle('hot', !!(on && mode === 'bull')); $('buckBtn').textContent = on && mode === 'bull' ? 'TRICK' : 'BUCK'; }
+function placeTrick() { const tb = $('trickBtn'); if (!tb.classList.contains('show')) return over.offer(null); const w = tb.offsetWidth, h = tb.offsetHeight, [bg, fg] = { t2: ['#ff9a3d', '#2a0714'], t3: ['#ff5f7e', '#fff6e8'], t4: ['#d61f2c', '#ffd24a'] }[tb.className.match(/t\d/)[0]] || ['#ffb937', '#2a0714']; over.offer({ lines: tb.innerHTML.split('<br>'), w, h, x: tb.offsetLeft + w / 2, y: tb.offsetTop + h / 2, bg, fg }); }   // the button's face is drawn in the picture, right where the real one sits
 function trickUnlock(tier) { tier = tier || 1; if (S.over || (S.trickReady && (S.earned || 0) >= tier)) return; S.trickReady = true; S.earned = Math.max(S.earned || 0, tier); trickCue(true); sThud(false); haptic(); }
 // How hard it is. The start is slow to surprise you and quick to reward you: a long clear warning, a short wait between moves, a small shove if you miss.
 // Then the warning shortens and the shove grows. rookie: every fall before eight seconds gives a bit more of the easy part next time.
@@ -691,11 +688,10 @@ function fallStep(dt) {
   S.fc.l.lerp(sC, Math.min(1, dt * 5));
 }
 function updHud() {
-  $('time').textContent = S.ride.toFixed(1) + 's'; if (mode === 'ride') $('tip').style.opacity = S.trick || (S.landed || 0) > 2 ? 0 : '';   // once they have it, stop telling them
-  const gc = $('gearChip'); gc.textContent = 'GEAR ' + (S.gear || 1); gc.classList.toggle('show', mode === 'ride' && (S.gear || 1) > 1);
-  $('best').textContent = mode === 'bull' ? (S.bestThrow ? 'BEST THROW ' + S.bestThrow.toFixed(1) + 's' : '') : (S.best > 0 ? 'BEST ' + S.best.toFixed(1) + 's' : '');
-  $('grip').style.width = ((mode === 'bull' ? S.herGrip : S.grip) * 100).toFixed(0) + '%';
-  if (mode === 'bull') $('stam').style.width = (S.stam * 100).toFixed(0) + '%';
+  put('time', S.ride.toFixed(1) + 's'); if (mode === 'ride') { const o = S.trick || (S.landed || 0) > 2 ? '0' : ''; if ($('tip').style.opacity !== o) $('tip').style.opacity = o; }   // once they have it, stop telling them
+  const gc = $('gearChip'); put('gearChip', 'GEAR ' + (S.gear || 1)); gc.classList.toggle('show', mode === 'ride' && (S.gear || 1) > 1);
+  put('best', mode === 'bull' ? (S.bestThrow ? 'BEST THROW ' + S.bestThrow.toFixed(1) + 's' : '') : (S.best > 0 ? 'BEST ' + S.best.toFixed(1) + 's' : ''));
+  if (mode === 'bull') for (const [id, v] of [['grip', S.herGrip], ['stam', S.stam]]) { const w = (v * 100).toFixed(0) + '%', e = $(id); if (e.wide !== w) e.style.width = e.wide = w; }
 }
 // ---------- camera ----------
 function camStep() {
@@ -706,24 +702,21 @@ function camStep() {
   if (S.shake > 0) { cam.position.x += (Math.random() - .5) * .14 * S.shake; cam.position.y += (Math.random() - .5) * .11 * S.shake; }
 }
 // ---------- pace ----------
-const scale = k => { const px = (LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * k; renderer.setPixelRatio(px); renderer.setSize(W, H); if (post) post.size(Math.round(W * px), Math.round(H * px)); };
+const scale = k => { fine = (LITE ? 1 : SHEET) * k; if (post) post.size(Math.round(W * fine), Math.round(H * fine)); };
 const turns = n => { shadowEvery = mirror.every = n; shadowN = 0; mirror.n = 1; };   // 2 = shadows one frame, floor reflection the next
-const pace = makePace(LITE ? [[() => { shadowEvery = 2; }, () => { shadowEvery = 1; }], [() => scale(.85), () => scale(1)], [() => post.lean(1), () => post.lean(0)], [() => scale(.7), () => scale(.85)]]
+const pace = makePace(LITE ? [[() => { shadowEvery = 2; }, () => { shadowEvery = CALM; }], [() => scale(.85), () => scale(1)], [() => post.lean(1), () => post.lean(0)], [() => scale(.7), () => scale(.85)]]
   : [[() => turns(2), () => turns(1)], [() => post.lean(1), () => post.lean(0)], [() => scale(.75), () => scale(1)], [() => post.lean(2), () => post.lean(1)], [() => scale(.55), () => scale(.75)]]);
 // ---------- loop ----------
-let lastT = performance.now(), acc = 0;
+let lastT = performance.now(); const even = makeEven();
 const STEP = 1 / 60;
-function frame() {
+function frame(t) {
   if (covered) { requestAnimationFrame(frame); return; }
-  const now = performance.now(); let dt = (now - lastT) / 1000; lastT = now;
-  if (dt > .12) dt = .12; if (dt < 0) dt = 0;
+  const now = performance.now(); if (!(t > 0) || Math.abs(now - t) > 200) t = now; const gap = (t - lastT) / 1000; lastT = t; const dt = even(gap);
   if (!MANUAL && !paused && (ui === 'play' || ui === 'over')) {
-    acc += dt; let n = 0;
-    while (acc >= STEP && n < 8) { S.over ? fallStep(STEP) : step(STEP); acc -= STEP; n++; }
-    if (n === 8) acc = 0;
+    // The ride moves by the time that really went by, split into steps of about a sixtieth. A fixed step would move once, then twice, then once whenever pictures arrive unevenly, and that is what choppy looks like.
+    const n = Math.max(1, Math.round(dt / STEP)); for (let i = 0; i < n; i++) S.over ? fallStep(dt / n) : step(dt / n);
     camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render();
   } else if (!MANUAL) {
-    acc = 0;
     if (ui === 'menu' || ui === 'count') {
       S.menuA = (S.menuA || 0) + dt * (ui === 'count' ? .04 : .1);
       const pickWho = ui === 'menu' && STEPS[menuStep - 1] === 'who'; S.camZ = (S.camZ || 0) + ((pickWho ? 1 : 0) - (S.camZ || 0)) * Math.min(1, dt * 3);
@@ -738,11 +731,14 @@ function frame() {
     if (stageObj.neon) { stageObj.neon.lay(W > H); stageObj.neon.tick(musicBeat(), dt, ui === 'play' ? S.gear : 0); }
     WIND.value += dt; for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
   }
-  drawTrail();
-  if (!MANUAL && !document.hidden) { if (warming || starting || pumping || paused) pace.calm(20); else pace.tick(now); }
+  if (!MANUAL) drawTop(now, dt);
+  if (!MANUAL && !document.hidden) { if (warming || starting || pumping || paused) pace.calm(20); else pace.tick(t); }
+  METER.frame(gap * 1000, performance.now() - now, ui === 'play' && !paused && !MANUAL, () => ({ level: pace.level, w: Math.round(W * fine), h: Math.round(H * fine), sheet: SHEET, warming }));
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (!cam || !renderer) return; renderer.setSize(W, H); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); const px = renderer.getPixelRatio(); if (post) post.size(Math.round(W * px), Math.round(H * px)); pace.calm(30); });
+// Inside another app the browser's own bar slides in and out and reports a new size on every step of the way. Wait until it has settled, then fit once. Turning the phone counts at once.
+let fitting = 0; const fit = () => { clearTimeout(fitting); if (W === innerWidth && H === innerHeight) return; W = innerWidth; H = innerHeight; METER.fits++; if (!cam || !renderer) return; renderer.setSize(W, H); over.size(W, H, SHEET); placeTrick(); cam.aspect = W / H; cam.fov = H > W ? 54 : 38; cam.updateProjectionMatrix(); if (post) post.size(Math.round(W * fine), Math.round(H * fine)); pace.calm(30); };
+addEventListener('resize', () => { if (innerWidth !== W) fit(); else { clearTimeout(fitting); fitting = setTimeout(fit, 180); } });
 const rope = p => window.__rope && window.__rope(p);
 // The moment the menu's own files are in, everything else starts coming down too, the riders first. Nobody should wait for a download they could have had already.
 async function ahead() { const get = l => Promise.all(l.map(n => pack(n[0], n[1]).catch(() => {}))); await get(RIDERS.map(n => [n])); await get(stageName === 'club' ? [['range'], ['horse']] : [['club']]); await get([['voice', false], ['sound', false]]); }
@@ -754,7 +750,7 @@ async function ahead() { const get = l => Promise.all(l.map(n => pack(n[0], n[1]
   if (all) { ui = 'play'; setUi('play'); } else setUi('menu'); frame(); await saddled();
   window.__ok = true; warm(); setInterval(warm, 250);
 })();
-window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); drawTrail(); };
+window.__tick = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } camStep(); if (CAMQ) { cam.position.set(CAMQ[0], CAMQ[1], CAMQ[2]); cam.lookAt(CAMQ[3], CAMQ[4], CAMQ[5]); } post.comp.render(); drawTop(performance.now(), 1 / 60); };
 window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) : step(dt); } };
 window.__info = () => renderer.info.render; window.__gl = renderer; Object.defineProperty(window, '__post', { get: () => post }); window.__up = () => rider && rider.root.visible && rider.root.parent && !pumping ? who : null; window.__pace = () => [pace.level, +pace.ms.toFixed(1), renderer.getPixelRatio()]; window.__scn = () => scene; window.__warm = () => [window.__ready, [...worlds.values()].map(w => w.st + '|' + w.lk + (w.done ? ' ready' : '')).join(), [...RS.keys()].join()];
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });

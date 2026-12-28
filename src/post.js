@@ -19,7 +19,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, res: { value: new THREE.V
   void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;if(kuw>0){c=mix(c,kuwahara(vUv,kuw),mixk);}
     c=(c-.5)*contrast+.5;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=c*gain+lift*(1.-c);
     vec2 q=vUv-.5;float v=smoothstep(.25,.95,length(q*vec2(1.,.8))*1.5);c*=1.-vig*v;
-    c+=(h(vUv*res)-.5)*grain;gl_FragColor=vec4(clamp(c,0.,1.),1.);}` };
+    c+=(h(floor(vUv*res)+.5)-.5)*grain;gl_FragColor=vec4(clamp(c,0.,1.),1.);}` };
 // Lens blur. It reads the depth the picture already wrote, so the stage is not drawn a second time, and it only reads as many neighbours as the blur is wide.
 class Lens extends Pass {
   constructor(camera) { super(); this.camera = camera; this.uniforms = { tColor: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) }, focus: { value: 6 }, aperture: { value: .00018 }, maxblur: { value: .012 }, near: { value: .1 }, far: { value: 1000 } };
@@ -34,7 +34,7 @@ class Lens extends Pass {
 // One set of screen buffers for the whole game. use() points it at a world; size() follows the window.
 export function makePost(renderer, scene, camera, W, Hh, lite) {
   const rt = new THREE.WebGLRenderTarget(W, Hh, { type: THREE.HalfFloatType, samples: lite ? 0 : 4, ...(lite ? {} : { depthTexture: new THREE.DepthTexture(W, Hh, THREE.UnsignedIntType) }) });
-  const comp = new EffectComposer(renderer, rt); comp.setSize(W, Hh);
+  const comp = new EffectComposer(renderer, rt); comp._pixelRatio = 1; comp.setSize(W, Hh);   // sizes given here are already in real pixels
   const rp = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(W, Hh), 0, 0, 0); comp.addPass(rp); comp.addPass(bloom); { const h = bloom.materialHighPassFilter; h.fragmentShader = h.fragmentShader.replace('void main()', capped + '\nvoid main()').replace('float v = luminance', 'texel.rgb = capped(texel.rgb); float v = luminance'); if (!h.fragmentShader.includes('texel.rgb = capped')) console.warn('glow pass is not guarded'); h.needsUpdate = true; }   // a second guard, for anything drawn by a shader of its own
   let bokeh = { enabled: false, uniforms: { focus: { value: 6 }, aperture: { value: 0 }, maxblur: { value: 0 } } };
   if (!lite) { bokeh = new Lens(camera); comp.addPass(bokeh); }

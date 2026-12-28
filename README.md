@@ -23,11 +23,16 @@ Speed:
 - Models are slimmed by `tools/speed/pack.mjs`.
 - Materials share their shaders (`src/detail.js`), still scenery is merged (`src/still.js`), shadows use one simple body per rider.
 - On computers the lens blur reads the depth that is already there instead of drawing the stage again (`src/post.js`).
+- Links opened from Instagram, Facebook or TikTok run in that app's own browser, where every page layer that changes costs far more than the 3D does. So nothing on the page may change on every frame during a ride. Whatever moves (lean words, marks, swipe hint, finger trail, trick button) is drawn into the game's picture by `src/over.js`; `CUE` stands in for the old page element. Page text is written with `put()`, which skips repeats.
+- The ride moves by the time that really went by, handed out in even slices (`makeEven()` in `src/pace.js`). A new size is applied once the browser's bar has settled (`fit()`).
+- `?meter=1` shows how the ride really runs on that phone, in that app: go for a ride and read it on the score screen.
 - `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. `?lite=1` forces the phone version, `?lite=0` the computer version.
 
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.
 
 Before shipping any change to loading, riders or stages, run `PLAYWRIGHT=<folder> node tools/test/switch.mjs`, and again with `ENG=webkit` in front (the iPhone's engine). It taps like somebody in a hurry.
+
+Before shipping any change to what is on the screen during a ride, run `PLAYWRIGHT=<folder> node tools/test/smooth.mjs` and again with `CAP=30`. The usual gap must be about 17 ms, and 33 ms with the cap.
 
 Before shipping any change to riders or stages, run `PLAYWRIGHT=<folder with node_modules/playwright> node tools/test/swap.mjs`. It taps through every rider switch and fails if any piece of another rider is still on the stage. Riders are kept in memory between picks, so anything a rider wears has to hang on that rider, never on the scene.
 
