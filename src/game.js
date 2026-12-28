@@ -357,8 +357,9 @@ function syncSegs() {
 // the arena announcer calls whoever is up. The band drops under him, and a new name cuts off the last one.
 let calls = null, calling = null; window.__called = [];
 function loadCalls() { if (calls || !AC) return calls; return calls = pack('voice', false).then(async p => { const o = {}; for (const k in p.meta.say) { const [at, n] = p.meta.say[k]; o[k] = await AC.decodeAudioData(p.bin.slice(p.at + at, p.at + at + n)); } return o; }).catch(() => null); }
+const SAY = { laya: .50, chad: .43, theda: .59 }, UNDER = .24;   // the announcer sits just over the beat, every name equally loud, and the beat keeps playing under him
 async function callName(nm) { if (!AC) return; const o = await loadCalls(); if (!o || !o[nm] || (want || who) !== nm || ui !== 'menu' || STEPS[menuStep - 1] !== 'who') return; const t = AC.currentTime + .05; if (calling) { try { calling.g.gain.setTargetAtTime(0, t, .03); calling.s.stop(t + .2); } catch (x) {} }
-  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = o[nm]; g.gain.value = 1.15; s.connect(g); g.connect(master); s.start(t); calling = { s, g }; window.__called.push(nm); if (musicG) { musicG.gain.cancelScheduledValues(t); musicG.gain.setTargetAtTime(.10, t, .05); musicG.gain.setTargetAtTime(MUSIC_VOL, t + Math.max(.6, o[nm].duration - .45), .3); } }
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = o[nm]; g.gain.value = SAY[nm] || .5; s.connect(g); g.connect(master); s.start(t); calling = { s, g }; window.__called.push(nm); if (musicG) { musicG.gain.cancelScheduledValues(t); musicG.gain.setTargetAtTime(UNDER, t, .08); musicG.gain.setTargetAtTime(MUSIC_VOL, t + Math.max(.6, o[nm].duration - .45), .3); } }
 const say = (his, hers) => who === 'chad' ? his : hers;
 const STEPS = ['mode', 'who', 'stage', 'look']; let menuStep = 0, picking = false, want = null, pumping = null, nudge = null;
 function whoDots() { document.querySelectorAll('#whoDots i').forEach((d, i) => d.classList.toggle('on', RIDERS[i] === (want || who))); }
