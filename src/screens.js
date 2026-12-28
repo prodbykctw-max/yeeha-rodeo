@@ -8,7 +8,7 @@ export const CSS = `
   #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
   .disp{font-family:'Marker','Arial Black',sans-serif;font-weight:400;letter-spacing:.03em}
   .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.02em;font-size:14px}
-  #topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
+  #topbar{contain:layout style;will-change:transform;position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
   #time{font-size:30px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.7)}
   #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.02em;color:var(--gold);opacity:0;transition:opacity .3s;text-shadow:0 0 6px #0b0610,0 0 3px #0b0610,0 1px 2px #0b0610}
   #gearChip.show{opacity:.95}
@@ -17,24 +17,11 @@ export const CSS = `
     background:var(--ink);border:1px solid rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;
     display:flex;align-items:center;justify-content:center;font-size:20px;transition:transform .15s}
   #gearBtn:active{transform:scale(.92)}
-  #cue{position:absolute;top:19%;left:0;right:0;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(8vw,50px);color:var(--gold);
-    text-shadow:0 0 18px rgba(255,90,160,.95),0 3px 0 #58102a;opacity:0;transform:scale(.7);transition:opacity .12s}
-  #cue::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:min(96vw,620px);height:3.4em;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(8,4,14,.8),rgba(8,4,14,.6) 45%,rgba(8,4,14,0))}
-  #cue.ride{top:auto;bottom:calc(52px + env(safe-area-inset-bottom));font-size:min(9.4vw,46px)}
-  #cue.ride #cueA{display:none!important}
-  #cue.word{transform:scale(1.08) rotate(-2deg)}
-  @media (orientation:landscape) and (max-height:560px){#cue.ride{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:54%;font-size:min(4.4vw,34px)} #cue::before{height:3.4em;width:min(46vw,420px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 128px)!important}}
-  #cue.show{opacity:1;transform:scale(1)} #cue.gone{transition:none}
-  #cue.show.dU{animation:nU .75s infinite alternate}#cue.show.dD{animation:nD .75s infinite alternate}
-  #cue.show.dL{animation:nL .75s infinite alternate}#cue.show.dR{animation:nR .75s infinite alternate}
-  .inmenu #cue{visibility:hidden}
-  #cue.good{color:#7dff9a}#cue.bad{color:#ff5a5a}
+  @media (orientation:landscape) and (max-height:560px){.thrown #sub{top:calc(env(safe-area-inset-top) + 128px)!important}}
   #trickCue{position:absolute;top:calc(11% + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:min(6vw,26px);color:#2a0714;pointer-events:none;opacity:0;transition:opacity .2s}
   #trickCue span{display:inline-block;padding:6px 16px 7px;background:#ffb937;border:3px solid #2a0714;border-radius:18px 7px 16px 6px/7px 15px 6px 17px;box-shadow:4px 4px 0 rgba(0,0,0,.5);transform:rotate(-2deg)}
   #trickCue.show{opacity:1}#trickCue.show span{animation:trickP 1s ease-in-out infinite alternate}
   @keyframes trickP{from{transform:rotate(-2deg) scale(1)}to{transform:rotate(-1deg) scale(1.08)}}
-  @keyframes nU{to{transform:scale(1.07) translateY(-9px)}}@keyframes nD{to{transform:scale(1.07) translateY(9px)}}
-  @keyframes nL{to{transform:scale(1.07) translateX(-11px)}}@keyframes nR{to{transform:scale(1.07) translateX(11px)}}
   #banner{position:absolute;top:33%;left:0;right:0;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(13vw,88px);
     color:var(--gold);text-shadow:0 0 22px rgba(255,80,160,.9),0 5px 0 #7a1030;opacity:0;transform:scale(.7) rotate(-1.4deg);transition:all .22s cubic-bezier(.2,1.6,.4,1)}
   #banner.show{opacity:1;transform:scale(1) rotate(-1.4deg)}
@@ -123,18 +110,12 @@ export const CSS = `
     background:#ffb937;border:3.5px solid #2a0714;border-radius:52% 48% 50% 50%/49% 53% 47% 51%;
     box-shadow:4px 5px 0 rgba(0,0,0,.5);transition:transform .1s,border-color .2s;transform:rotate(-2deg)}
   #buckBtn:active{transform:scale(.92) translateY(3px) rotate(-2deg)}
-  #buckBtn.hot{animation:bpulse .75s infinite alternate;border-color:#7dff9a}
+  #buckBtn.hot{border-color:#7dff9a}
   #trickBtn{position:absolute;bottom:calc(158px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));min-width:98px;height:98px;padding:0 10px;display:none;align-items:center;justify-content:center;text-align:center;line-height:1;
-    font-size:19px;color:#2a0714;pointer-events:auto;cursor:pointer;background:#ffb937;border:3.5px solid #2a0714;border-radius:53% 47% 51% 49%/48% 54% 46% 52%;box-shadow:4px 5px 0 rgba(0,0,0,.5);transform:rotate(2deg);touch-action:none}
-  #trickBtn.show{display:flex;animation:tpulse .75s ease-in-out infinite alternate}
-  #trickBtn.t2{background:#ff9a3d}#trickBtn.t3{background:#ff5f7e;color:#fff6e8}#trickBtn.t4{background:#d61f2c;color:#ffd24a}
-  #trickBtn.pressed{animation:none;transform:scale(.88) translateY(3px) rotate(2deg);box-shadow:1px 2px 0 rgba(0,0,0,.5)}
-  @keyframes tpulse{from{transform:rotate(2deg) scale(1);box-shadow:4px 5px 0 rgba(0,0,0,.5),0 0 0 rgba(255,185,55,0)}to{transform:rotate(1deg) scale(1.1);box-shadow:4px 5px 0 rgba(0,0,0,.5),0 0 28px rgba(255,185,55,.8)}}
+    font-size:19px;color:transparent;pointer-events:auto;cursor:pointer;border:3.5px solid transparent;border-radius:50%;touch-action:none}   /* only the place to tap: its face is drawn in the picture (over.js) */
+  #trickBtn.show{display:flex}
+  #buckBtn::after{content:'';position:absolute;inset:-3px;border-radius:inherit;opacity:0;will-change:opacity;pointer-events:none;box-shadow:0 0 34px rgba(125,255,154,.95)}#buckBtn.hot::after{animation:gpulse .75s infinite alternate}@keyframes gpulse{to{opacity:1}}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
-  @keyframes bpulse{from{box-shadow:0 5px 0 #9a5a10,0 0 14px rgba(125,255,154,.5)}to{box-shadow:0 5px 0 #9a5a10,0 0 34px rgba(125,255,154,.95)}}
-  #cueA{display:none;width:.82em;height:.82em;margin-right:.16em;vertical-align:-.08em;filter:drop-shadow(0 0 10px rgba(255,90,160,.8))}
-  #cue.dU #cueA,#cue.dD #cueA,#cue.dL #cueA,#cue.dR #cueA{display:inline-block}
-  #cue.dU #cueA{transform:rotate(180deg)}#cue.dL #cueA{transform:rotate(90deg)}#cue.dR #cueA{transform:rotate(-90deg)}
   .pressed{transition:transform .06s ease-out,box-shadow .06s ease-out !important}
   #playBtn.pressed{transform:translateY(4px) translateX(2px) scale(.96) rotate(-1.3deg);box-shadow:1px 2px 0 rgba(0,0,0,.55),0 0 28px rgba(255,185,55,.6)}
   #againBtn.pressed{transform:translateY(3px) translateX(2px) scale(.97) rotate(.5deg);box-shadow:1px 2px 0 rgba(0,0,0,.5),0 0 22px rgba(255,185,55,.5)}
@@ -155,7 +136,7 @@ export const HTML = `
   <div id="topbar"><div id="time" class="disp">0.0s</div><div id="gearChip" class="disp">GEAR 1</div></div>
   <div id="best" class="disp"></div>
   <div id="gearBtn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 7.3c5-.6 10 .3 15.200-.2M4.100 12.400c5.300.3 10.400-.6 15.700 0M4.800 17.300c4.800-.5 9.600.3 14.500-.4"/></svg></div>
-  <div id="cue" class="disp"><svg id="cueA" viewBox="0 0 24 24"><path d="M5 8 L12 16 L19 8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="cueT"></span></div><div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
+  <div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
   <div id="say" role="status"></div>
   <div id="tip"></div>
   <div id="trickCue" class="disp"><span></span></div>
