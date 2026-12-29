@@ -442,9 +442,9 @@ function placeTrick() { const tb = $('trickBtn'); if (!tb.classList.contains('sh
 function trickUnlock(tier) { tier = tier || 1; if (S.over || (S.trickReady && (S.earned || 0) >= tier)) return; S.trickReady = true; S.earned = Math.max(S.earned || 0, tier); trickCue(true); sThud(false); haptic(); }
 // How hard it is. The start is slow to surprise you and quick to reward you: a long clear warning, a short wait between moves, a small shove if you miss.
 // Then the warning shortens and the shove grows. rookie: every fall before eight seconds gives a bit more of the easy part next time.
-let rookie = 0, rides = 0; const WIND_SLOW = .45;
+let rookie = 0, rides = 0; const WIND_SLOW = .62;   // the animal gathers itself a little slower than it throws. Lower than this it reads as slow motion
 function ramp(a, b, t0, t1) { const x = Math.min(1, Math.max(0, (S.t - rookie * 2 - t0) / (t1 - t0))); return a + (b - a) * x * x * (3 - 2 * x); }
-const EASE = { warn: () => ramp(1.75, .72, 3, 30), gap: () => ramp(.90, .50, 4, 30), kick: () => ramp(.72, 2.0, 6, 26) * (S.missed ? S.missed > 1 ? 2.2 : S.landed ? 1.55 : 2.05 : 1) };   // seconds, seconds, how hard it throws. One miss is a stumble. Miss again right after and it gets serious
+const EASE = { warn: () => ramp(1.28, .66, 3, 24), gap: () => ramp(.58, .38, 4, 24), kick: () => ramp(.72, 2.0, 7, 30) * (S.missed ? S.missed > 1 ? 2.2 : S.landed ? 1.55 : 2.05 : 1) };   // seconds, seconds, how hard it throws. One miss is a stumble. Miss again right after and it gets serious
 function sTick(i) { sBurst(.05, [1000, 1350, 1900][i], [.34, .40, .52][i], 'bandpass'); }   // knock, knock, now
 const PRAISE = ['NICE', 'CLEAN', 'SMOOTH', 'YES', 'EASY', 'THAT WAY']; let praised = -1;
 function leanResult(good) {   // a good lean grows the streak; the streak earns bigger tricks; a miss only resets the streak
@@ -543,7 +543,8 @@ function step(dt) {
     let mp = 0, mx = 0, mf = 0, coil = 0;
     if (S.move) {
       const m = S.move; m.p += dte;
-      if (m.phase === 'windup') { coil = Math.min(1, m.p / m.wT); if (!m.free) while (m.ticks < 3 && coil > .06 + m.ticks * .31) sTick(m.ticks++); if (m.p >= m.wT) { m.phase = 'active'; m.p = 0; sWhoosh(); } }
+      if (m.phase === 'windup') { const set = !m.free && lean.x * m.mf - lean.z * m.mx > .35; if (!m.free) $('cue').classList.toggle('good', set); if (set && m.p > m.wT * .22) m.p += dte * .8;   // swiped the right way already: the marks say so at once, and the buck does not keep you waiting
+        coil = Math.min(1, m.p / m.wT); if (!m.free) while (m.ticks < 3 && coil > .06 + m.ticks * .31) sTick(m.ticks++); if (m.p >= m.wT) { m.phase = 'active'; m.p = 0; sWhoosh(); } }
       else if (m.phase === 'active') {
         mp = Math.min(1, m.p / m.aT); mx = m.mx; mf = m.mf;
         // throw shoves the dot; bracing the called way cancels it
@@ -554,9 +555,10 @@ function step(dt) {
         const k = m.free ? 0 : m.imp * (4.7 * (1 - brace * .93) + 2.3 * wrong);
         S.bvf += mf * k * dt; S.bvx += mx * k * dt;
         const good = brace > .35;
-        if (!m.free) { $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4); }
-        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; if (!m.free) $('cue').className = mode === 'ride' ? 'ride' : '';
-          if (m.free) trickBuck(); else leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
+        if (!m.free && !m.told && mp > .22 && good) { m.told = true; leanResult(true); }   // the payoff comes with the swipe, not when the whole throw is over
+        if (!m.free && !m.told) { $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4); }
+        if (m.p >= m.aT) { m.phase = 'done'; S.move = null; if (!m.free && !m.told) $('cue').className = mode === 'ride' ? 'ride' : '';
+          if (m.free) trickBuck(); else if (!m.told) leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
           const comboP = Math.min(.4, Math.max(0, (S.t - rookie * 2 - 13) * .04));
           if (S.trick) S.nextMove = .08; else if (m.free) S.nextMove = 1.0; else if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = EASE.gap(); } }
       }
