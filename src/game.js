@@ -17,7 +17,7 @@ import { still } from './still.js';
 import { makePace, makeEven, METER, APP } from './pace.js';
 import { makeOver, CUE } from './over.js';
 import { BAR } from './grip.js';
-import { MOVES, moveBody, draw } from './moves.js';
+import { MOVES, moveBody, draw, does } from './moves.js';
 import { RULE, newBeast, runBeast, judge, settle, dig, sway } from './beast.js';
 import { LOGO } from './brand.js';
 
@@ -66,7 +66,7 @@ function makeWorld(st, lk) {
   if (!noEnv) noEnv = pm.fromScene(new THREE.Scene(), .02, .1, 200); scene.environment = noEnv.texture; scene.environmentIntensity = 0;
   let mech = null, bull = null, mount, hard, dust = null;
   if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; hard = outside(mech.pivot, mount); still(scene, mech.pivot, [mech.seat]); still(scene, mech.turn, [mech.seat]); still(scene, mech.lift, [mech.seat]); still(scene, mech.root, [mech.pivot, mech.turn, mech.lift, ...mech.links.map(l => l.g)]); }
-  else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; hard = outside(bull.body, mount); dust = buildDust(scene, lk === 'bayonetta' ? 0xe2c59d : 0xc99a68, stageObj.sunDir); }
+  else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; { const at = outside(bull.body, mount), q = bull.body.scale, t = new THREE.Vector3(); hard = (p, n) => { const d = at(t.set(p.x / q.x, p.y / q.y, p.z / q.z), n); if (n) n.set(n.x / q.x, n.y / q.y, n.z / q.z).normalize(); return d; }; }   /* the hide gives with the body */ dust = buildDust(scene, lk === 'bayonetta' ? 0xe2c59d : 0xc99a68, stageObj.sunDir); }
   const puffs = []; for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, color: st === 'club' ? 0x4a4046 : lk === 'bayonetta' ? 0x8f7048 : 0x5c3a20, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
   const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.06, .4, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.3, contrast: 1.34, vig: .2, lift: [0, 0, 0], gain: [1, 1, 1] }); }
   if (st === 'rodeo' && lk === 'frazetta') Lp.grade = Object.assign({}, L.grade, { gain: [1.06, .98, .89] });
@@ -465,13 +465,13 @@ function leanResult(good) {   // a good lean grows the streak; the streak earns 
   if (!good) { S.streak = 0; S.missed++; return; } S.missed = 0; S.landed++; S.streak++; if (!S.sig && S.tricks >= SIG.tricks && S.style >= SIG.style && S.streak >= SIG.run) { S.sig = true; return trickUnlock(4); } for (let t = 3; t >= 1; t--) if (S.streak >= (t === 1 && !S.tricks ? 2 : TIER_AT[t])) { if (t > (S.earned || 0)) trickUnlock(t); break; } }
 function startTrick(n, name, dur) {
   S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; S.hype = 1.25; trickCue(false);
-  const quiet = n === 'say' && !name; sCheer(quiet ? .25 : 1); if (!quiet) sWhoosh(); haptic(); S.got = S.trickTier || 1; if (mode === 'ride') shout(name, '+' + S.got.toFixed(1) + 's'); else banner(name, ''); wordsFor(mode === 'ride' ? dur * 1000 + 350 : 1300); }
+  const quiet = n === 'say' && !name; sCheer(quiet ? .25 : 1); if (!quiet) sWhoosh(); haptic(); S.got = S.trickTier || 1; if (mode === 'ride') shout(name, '+' + S.got.toFixed(1) + 's'); else banner(name, ''); wordsFor(mode === 'ride' ? dur * 1000 + 120 : 1300); }
 const BUCK_PTS = .5;   // every buck ridden out while a trick is on
 function trickBuck() { S.bonus += BUCK_PTS; S.got = (S.got || 0) + BUCK_PTS; const c = document.body.classList; haptic(); if (!c.contains('shout') || c.contains('up')) return;   /* the trick's words are gone already: count it, say nothing */ if (!S.trick) wordsFor(700); const e = $('sub'); e.textContent = '+' + S.got.toFixed(1) + 's'; e.classList.add('show', 'pop'); setTimeout(() => e.classList.remove('pop'), 180); }
 const glow = k => { if (stageObj && stageObj.neon) stageObj.neon.hit(k); };   // the club's neon answers what happens on the bull
 function doTrick() {   // rider: she can't fall while she's doing a trick she earned
   if (mode !== 'ride' || !S.trickReady || S.trick || S.over) return;
-  const tier = S.earned || 1, best = tier > 3, pool = RIDE_TRICKS[tier], pick = !best && draw(who, tier, pool.map(t => t[0])), [n, nm, len] = best ? SPECIAL[who] : pool.find(t => t[0] === pick), speak = n === 'say' && airs++ % 3 === 0, name = speak ? '' : n === 'hatfan' && who === 'theda' ? 'MIC UP!' : nm, dur = speak ? LINES[lineN % LINES.length][1] + 1.25 : len;   // she has a microphone, not a hat
+  const tier = S.earned || 1, best = tier > 3, pool = RIDE_TRICKS[tier] && RIDE_TRICKS[tier].filter(t => does(who, t[0])), pick = !best && draw(who, tier, pool.map(t => t[0])), [n, nm, len] = best ? SPECIAL[who] : pool.find(t => t[0] === pick), speak = n === 'say' && airs++ % 3 === 0, name = speak ? '' : n === 'hatfan' && who === 'theda' ? 'MIC UP!' : nm, dur = speak ? LINES[lineN % LINES.length][1] + 1.25 : len;   // she has a microphone, not a hat
   if (S.move) S.move.free = true; $('cue').className = 'ride gone'; S.praise = 0; S.nextMove = Math.min(S.nextMove, .10);   // the animal does not stop for a trick: it goes right on bucking
   S.streak = 0; S.earned = 0; S.bonus += tier; if (!best) S.style += tier; S.trickTier = tier; startTrick(n, name, dur); S.trick.v = Math.random() < .5 ? -1 : 1;   /* which way round it goes */ if (speak) goLive(); glow(best ? 'ride' : 'trick'); }
 const ez = t => t * t * (3 - 2 * t), TPv = new THREE.Vector3(), TPq = new THREE.Quaternion(), TPe = new THREE.Euler(), TPw = new THREE.Quaternion(), TPu = new THREE.Quaternion(), TPt = new THREE.Vector3();
@@ -550,7 +550,7 @@ function step(dt) {
       const pool = S.calls < 2 && !S.trick ? dirs.filter(x => x.mx && x.n !== S.was[0]) : S.was[0] && S.was[0] === S.was[1] ? dirs.filter(x => x.n !== S.was[0]) : dirs, d = pool[(Math.random() * pool.length) | 0];   // the first two are always one side, then the other. Never the same way three times
       const chain = S.chainNext; S.chainNext = false; if (!S.trick) { S.calls++; S.was = [d.n, S.was[0]]; S.praise = 0; }
       S.move = { ...d, phase: 'windup', p: 0, ticks: 0, wT: EASE.warn() * WIND_SLOW * (S.trick ? 1 : S.fresh ? 1.4 : chain ? .6 : 1), aT: .6, imp: EASE.kick() };
-      if (S.trick) Object.assign(S.move, { free: true, wT: .24 }); else { S.fresh = false;   /* the first call after a trick comes soon, and warns you longer */ $('cueT').textContent = d.cue; $('cue').className = 'show ride ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL'); AIM.d = d.mf ? [0, d.mf] : [-d.mx, 0]; AIM.res = null; }
+      if (S.trick) Object.assign(S.move, { free: true, wT: .24 }); else { S.fresh = false;   /* the first call after a trick comes soon, and warns you longer */ { const c = document.body.classList; if (c.contains('shout') && !c.contains('up')) banner('', ''); }   /* a trick's name is gone before the next call is said */ $('cueT').textContent = d.cue; $('cue').className = 'show ride ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL'); AIM.d = d.mf ? [0, d.mf] : [-d.mx, 0]; AIM.res = null; }
     }
     // run the move
     let mp = 0, mx = 0, mf = 0, coil = 0;
@@ -610,7 +610,7 @@ function step(dt) {
     bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading;
     bull.body.rotation.x = pitch * 1.1; bull.body.rotation.z = roll * .9;
     bull.body.position.y = Math.max(0, -pitch) * .22 + (S.hop || 0) - (S.coil || 0) * .13;
-    const sq = Math.min(1, (S.hop || 0) * 1.5); bull.body.scale.set(1 + .05 * sq, 1 - .09 * sq + .06 * (S.coil || 0), 1 + .05 * sq);
+    const sq = Math.min(1, (S.hop || 0) * 1.5); bull.squash(1 + .05 * sq, 1 - .09 * sq + .06 * (S.coil || 0), 1 + .05 * sq);
     const trot = T * (6 + 4 * I); gallop(trot, 1, T);
     const tp = Math.floor(trot / Math.PI); if (tp !== S.lastTrot) { S.lastTrot = tp; if (!MANUAL) sBurst(.06, 120, .04); }
   }
@@ -700,7 +700,7 @@ function fallStep(dt) {
   if (mech) { S.hop = (S.hop || 0) * Math.exp(-dt * 4); S.yaw += S.spinV * dt; mech.pivot.rotation.set(-.1 * d + S.pitch * .7, S.yaw, S.roll * .6); mech.pivot.position.y = .58 + S.hop * .4; mech.update(); }
   if (bull) { S.hop = (S.hop || 0) + (Math.max(0, Math.sin(f * 7.4 - .9)) * .30 * d - (S.hop || 0)) * ease; const run = Math.min(1, .55 + f * .8) * (1 - Math.min(1, Math.max(0, (f - 2.6) / 2.2))), sp = 4.2 * run, r = Math.hypot(S.px, S.pz);
     let turn = S.fside * .35; if (r > 12) { const want = Math.atan2(-S.px, -S.pz) - S.heading; turn = Math.sin(want) * 1.6 + (Math.cos(want) < -.9 ? 1 : 0); } S.heading += turn * run * dt;
-    S.px += Math.sin(S.heading) * sp * dt; S.pz += Math.cos(S.heading) * sp * dt; bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading; bull.body.rotation.x = S.pitch; bull.body.rotation.z = S.roll * .9; bull.body.position.y = Math.max(0, -S.pitch) * .22 + S.hop; bull.body.scale.set(1, 1, 1);
+    S.px += Math.sin(S.heading) * sp * dt; S.pz += Math.cos(S.heading) * sp * dt; bull.root.position.set(S.px, 0, S.pz); bull.root.rotation.y = S.heading; bull.body.rotation.x = S.pitch; bull.body.rotation.z = S.roll * .9; bull.body.position.y = Math.max(0, -S.pitch) * .22 + S.hop; bull.squash(1, 1, 1);
     S.gait += dt * (4 + 7 * run); gallop(S.gait, run, S.t + f); }
   (mech || bull).root.updateMatrixWorld(true);
   S.body.update(dt); if (S.lid) S.lid.update(dt); const g = S.body.landed;
@@ -782,7 +782,7 @@ window.__sim = (n, dt) => { for (let i = 0; i < n; i++) { S.over ? fallStep(dt) 
 window.__info = () => renderer.info.render; window.__gl = renderer; Object.defineProperty(window, '__post', { get: () => post }); window.__up = () => rider && rider.root.visible && rider.root.parent && !pumping ? who : null; window.__pace = () => [pace.level, +pace.ms.toFixed(1), renderer.getPixelRatio()]; window.__scn = () => scene; window.__warm = () => [window.__ready, [...worlds.values()].map(w => w.st + '|' + w.lk + (w.done ? ' ready' : '')).join(), [...RS.keys()].join()];
 window.__lean = () => ({ x: +lean.x.toFixed(3), z: +lean.z.toFixed(3), tx: tgt.x, tz: tgt.z, held: !!touchO });
 window.__neon = (b, dt, gear, n = 1) => { stageObj.neon.lay(W > H); for (let i = 0; i < n; i++) stageObj.neon.tick(b + i * dt / .48, dt, gear); }; window.__neonHit = k => stageObj.neon.hit(k); window.__neonLevels = () => Array.from(stageObj.neon.levels);
-window.__doTrick = doTrick; window.__earned = () => S.earned; window.__tricks = () => RIDE_TRICKS.map(t => t && t.map(x => x[0])); window.__trick = (n, v) => { const t = [...RIDE_TRICKS.slice(1).flat(), SPECIAL[who]].find(x => x[0] === n); S.trick = null; S.trickTier = 1; if (S.move) S.move.free = true; AIM.res = null; startTrick(n, t[1], t[2]); S.trick.v = v || 1; }; window.__fresh = () => { rookie = 0; }; window.__unlockTrick = t => trickUnlock(t);
+window.__doTrick = doTrick; window.__earned = () => S.earned; window.__tricks = all => RIDE_TRICKS.map(t => t && t.map(x => x[0]).filter(n => all || does(who, n))); window.__trick = (n, v) => { const t = [...RIDE_TRICKS.slice(1).flat(), SPECIAL[who]].find(x => x[0] === n); S.trick = null; S.trickTier = 1; if (S.move) S.move.free = true; AIM.res = null; startTrick(n, t[1], t[2]); S.trick.v = v || 1; }; window.__fresh = () => { rookie = 0; }; window.__unlockTrick = t => trickUnlock(t);
 window.__rb = () => { const o = {}, v = new THREE.Vector3(); rider.root.updateWorldMatrix(true, true); for (const n of ['hips', 'head', 'handL', 'handR', 'footL', 'footR', 'shinL']) { rider.bones[n].getWorldPosition(v); o[n] = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; } rider.root.parent.getWorldPosition(v); o.mount = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return o; };
 window.__state = () => ({ t: +S.t.toFixed(2), gear: S.gear, grip: +S.grip.toFixed(3), herGrip: +S.herGrip.toFixed(3), ride: +S.ride.toFixed(2), bal: +Math.hypot(S.bx, S.bf).toFixed(3), over: S.over, stage: stageName, look, mode, streak: S.streak, bstreak: S.bstreak, call: S.B.call && { kind: S.B.call.kind, n: S.B.n, left: S.B.call.wT - S.B.call.p }, dizzy: +S.B.dizzy.toFixed(2), act: S.B.act ? S.B.act.kind : '', spin: +S.B.spin.toFixed(2), phase: S.move ? S.move.phase : '', ready: S.trickReady, trick: S.trick ? S.trick.n : '', trickU: S.trick ? S.trick.t / S.trick.dur : 0, tricks: S.tricks, bonus: S.bonus });
 window.__restart = restart; window.__buck = doBuck; window.__jerk = doJerk; window.__rule = RULE; window.__setUi = setUi; window.__cue = CUE; window.__throw = () => { if (!S.over) throwRider(); };
