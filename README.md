@@ -61,7 +61,7 @@ The big and the crazy ones (`src/moves.js`): seven big, eight crazy, and all thr
 
 Be the beast (`src/beast.js`): you play the bull or the horse. The rider slips to one side or dips, three knocks count it in, and you answer on the beat after them: flick that way to jerk, tap or swipe up to buck. Hold a finger out to the side to spin; a dizzy rider loses more on the next hit. Too soon, too late or the wrong move and the rider gets some grip back, so mashing never works. Four good ones in a row earn the beast's own trick (`beastTrick()`). The rider digs in once. `RULE` holds every number. After any change to it run `PLAYWRIGHT=<folder> node tools/test/beast.mjs`, which plays it with six kinds of pretend player and prints how long each one takes, and `node tools/test/thumb.mjs`, which checks what each finger move does.
 
-The start (`EASE` in `src/game.js`): a long clear warning, a short wait, a small shove for one miss. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
+The start (`EASE` in `src/game.js`): a clear warning, a short wait, a small shove for one miss. The marks turn green the moment the swipe is right and the buck then comes sooner, and the praise lands with the swipe instead of after the throw. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
 
 The horse (`src/actors.js`): one skin over sixteen joints. The game still turns one head, one tail and two joints a leg; `flex()` carries that on into the neck, the feet and the hair, and `stand()` keeps the hooves on the dirt.
 
