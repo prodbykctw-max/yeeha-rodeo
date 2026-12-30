@@ -10,8 +10,9 @@ export const CSS = `
   .pill{position:absolute;padding:7px 14px;border-radius:11px;background:var(--ink);font-weight:700;letter-spacing:.02em;font-size:14px}
   #topbar{contain:layout style;will-change:transform;position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
   #time{font-size:30px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.7)}
-  #gearChip{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:.02em;color:var(--gold);opacity:0;transition:opacity .3s;text-shadow:0 0 6px #0b0610,0 0 3px #0b0610,0 1px 2px #0b0610}
-  #gearChip.show{opacity:.95}
+  #under{margin-top:3px;line-height:1.2} #clock{font-size:15px;text-shadow:0 1px 5px rgba(0,0,0,.85)}
+  #gearChip{display:none;margin-left:9px;font-size:13px;letter-spacing:.02em;color:var(--gold);opacity:0;transition:opacity .3s;text-shadow:0 0 6px #0b0610,0 0 3px #0b0610,0 1px 2px #0b0610}
+  #gearChip.show{display:inline;opacity:.95}
   #best{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font-size:12px;color:var(--gold)}
   #gearBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:52% 48% 47% 53%/50% 54% 46% 50%;transform:rotate(2deg);
     background:var(--ink);border:1px solid rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;
@@ -37,7 +38,7 @@ export const CSS = `
   @media (orientation:landscape){.shout.up #sub{top:calc(12% + 20vh + 4px)} .shout.up #banner,.shout.up #sub{left:env(safe-area-inset-left);right:52%}}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
-  @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
+  @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));width:min(38vw,360px);transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
   #say{position:absolute;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));padding:0 5vw;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(6.9vw,40px);line-height:1.18;color:#fff;text-shadow:0 0 16px #0b0610,0 0 6px #0b0610,0 3px 0 #58102a;opacity:0;transform:translateY(14px);transition:opacity .18s,transform .3s cubic-bezier(.2,1.3,.4,1);text-wrap:balance}
   #say.show{opacity:1;transform:none}
   #say b{display:table;margin:0 auto 8px;padding:3px 13px 4px;font-weight:400;font-size:.62em;background:#d61f2c;color:#fff;border-radius:7px 5px 8px 4px;transform:rotate(-1.6deg);text-shadow:none}
@@ -100,6 +101,8 @@ export const CSS = `
   #overCard.show{transform:translate(-50%,0) rotate(-.6deg)}
   #ovTime{font-size:42px;color:var(--gold);line-height:1}
   #ovLbl{font-size:12px;letter-spacing:.02em;opacity:.75;margin:3px 0 12px}
+  #tally{display:none;margin:-3px auto 13px;max-width:250px;font-size:15px;line-height:1.5} #tally.on{display:block} #tally div{display:flex;justify-content:space-between} #tally span+span{color:var(--gold)}
+  @media (orientation:landscape) and (max-height:400px){#overCard{padding:10px 16px 11px;bottom:calc(8px + env(safe-area-inset-bottom))} #ovTime{font-size:34px} #ovLbl{margin:1px 0 6px} #tally{font-size:13.5px;line-height:1.35;margin:0 auto 8px} #againBtn{padding:10px 0}}
   #againBtn{display:block;width:100%;padding:14px 0;font-size:19px;color:#2a0714;
     background:#ffb937;border:3px solid #2a0714;border-radius:160px 14px 180px 16px/16px 170px 13px 185px;box-shadow:4px 5px 0 rgba(0,0,0,.5);cursor:pointer;transition:transform .12s;transform:rotate(.5deg)}
   #againBtn:active{transform:translateY(3px) translateX(2px) rotate(.5deg);box-shadow:1px 2px 0 rgba(0,0,0,.5)}
@@ -140,7 +143,7 @@ export const CSS = `
     #playBtn{margin:10px 0 calc(12px + env(safe-area-inset-bottom));padding:12px 44px;font-size:18px}
   }`;
 export const HTML = `
-  <div id="topbar"><div id="time" class="disp">0.0s</div><div id="gearChip" class="disp">GEAR 1</div></div>
+  <div id="topbar"><div id="time" class="disp">0</div><div id="under"><span id="clock" class="disp"></span><span id="gearChip" class="disp">POINTS x1</span></div></div>
   <div id="best" class="disp"></div>
   <div id="gearBtn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 7.3c5-.6 10 .3 15.200-.2M4.100 12.400c5.300.3 10.400-.6 15.700 0M4.800 17.300c4.800-.5 9.600.3 14.500-.4"/></svg></div>
   <div id="banner" class="disp">YEEHA!</div><div id="sub"></div>
@@ -168,7 +171,8 @@ export const HTML = `
     </div>
   </div>
   <div id="overCard">
-    <div id="ovTime" class="disp">0.0s</div><div id="ovLbl">THIS RIDE</div>
+    <div id="ovTime" class="disp">0</div><div id="ovLbl">YOUR SCORE</div>
+    <div id="tally" class="disp"></div>
     <div id="againBtn" class="disp">RIDE AGAIN</div>
     <div style="display:flex;gap:8px;margin-top:9px">
       <div class="seg disp" id="ovMenu" style="flex:1">MENU</div>
