@@ -78,3 +78,6 @@ The horse (`src/actors.js`): one skin over sixteen joints. The game still turns 
 - Announcer: made with Kokoro (Apache 2.0).
 - Bodies: MakeHuman, CC0. 3D engine: three.js, MIT.
 - LAYA's logo, lips and song belong to LAYA.
+
+## Phones, both ways round
+`src/fullscreen.js` is the same file in every game: the "Swipe up for full screen" screen when an iPhone is sideways and Safari is showing its bars (Android gets a tap for full screen), and the guard that stops a held finger opening menus or selecting text. Change it in one game, copy it to all. Test it on a computer with `?bars=iphone` in a short, wide window.
