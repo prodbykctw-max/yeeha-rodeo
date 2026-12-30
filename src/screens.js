@@ -32,6 +32,7 @@ export const CSS = `
   @keyframes shout{from{opacity:0;transform:scale(1.5) rotate(3deg)}to{opacity:1;transform:scale(1) rotate(-1.4deg)}}
   .shout #sub{top:auto;bottom:calc(30px + env(safe-area-inset-bottom));font-size:min(7vw,30px);color:#fff}
   .shout #tip{visibility:hidden!important}
+  .bLbl{position:absolute;left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.02em;color:#ffb7cd;display:none}   /* the bars themselves are drawn in the picture (over.js) */
   .shout.up #banner{bottom:auto;top:12%} .shout.up #sub{bottom:auto;top:calc(12% + min(24vw,12vh) + 6px)} .shout.up #tip{visibility:inherit!important}
   @media (orientation:landscape){.shout.up #sub{top:calc(12% + 20vh + 4px)} .shout.up #banner,.shout.up #sub{left:env(safe-area-inset-left);right:52%}}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
@@ -42,7 +43,9 @@ export const CSS = `
   #say b{display:table;margin:0 auto 8px;padding:3px 13px 4px;font-weight:400;font-size:.62em;background:#d61f2c;color:#fff;border-radius:7px 5px 8px 4px;transform:rotate(-1.6deg);text-shadow:none}
   #say.show~#tip{visibility:hidden!important}
   #tip{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12.5px;opacity:.6;transition:opacity .5s}
-  @media (orientation:landscape) and (max-height:560px){#tip{left:46%}}   /* the lean words have the left side */
+  @media (orientation:landscape) and (max-height:560px){#tip{left:46%}}
+  .thrown #buckBtn,.thrown .bLbl{visibility:hidden}
+  .beast #tip{left:calc(18px + env(safe-area-inset-left));right:128px;bottom:calc(24px + env(safe-area-inset-bottom));text-align:left}   /* the lean words have the left side */
   /* ----- overlays ----- */
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
     background:linear-gradient(180deg,rgba(8,4,14,0) 30%,rgba(8,4,14,.5) 74%,rgba(8,4,14,.88) 100%);opacity:0;pointer-events:none;transition:opacity .3s}
@@ -115,7 +118,7 @@ export const CSS = `
   #trickBtn{position:absolute;bottom:calc(158px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));min-width:98px;height:98px;padding:0 10px;display:none;align-items:center;justify-content:center;text-align:center;line-height:1;
     font-size:19px;color:transparent;pointer-events:auto;cursor:pointer;border:3.5px solid transparent;border-radius:50%;touch-action:none}   /* only the place to tap: its face is drawn in the picture (over.js) */
   #trickBtn.show{display:flex}
-  #buckBtn::after{content:'';position:absolute;inset:-3px;border-radius:inherit;opacity:0;will-change:opacity;pointer-events:none;box-shadow:0 0 34px rgba(125,255,154,.95)}#buckBtn.hot::after{animation:gpulse .75s infinite alternate}@keyframes gpulse{to{opacity:1}}
+  #buckBtn::after{content:'';position:absolute;inset:-3px;border-radius:inherit;opacity:0;will-change:opacity;pointer-events:none;box-shadow:0 0 34px rgba(125,255,154,.95)}#buckBtn.hot::after{opacity:1}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
   .pressed{transition:transform .06s ease-out,box-shadow .06s ease-out !important}
   #playBtn.pressed{transform:translateY(4px) translateX(2px) scale(.96) rotate(-1.3deg);box-shadow:1px 2px 0 rgba(0,0,0,.55),0 0 28px rgba(255,185,55,.6)}
@@ -142,9 +145,8 @@ export const HTML = `
   <div id="tip"></div>
   <div id="trickCue" class="disp"><span></span></div>
   <div id="gripLbl" style="display:none"></div>
-  <div id="gripWrap" style="position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);overflow:hidden;display:none"><div id="grip" style="height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#ff2a6a,#ffd24a)"></div></div>
-  <div id="stamWrap" style="position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(200px,44vw);height:7px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;display:none"><div id="stam" style="height:100%;width:100%;background:linear-gradient(90deg,#49d0ff,#a0ffd0)"></div></div>
-  <div id="barLbl" class="disp" style="position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.02em;color:#ffb7cd;display:none">HER GRIP</div>
+  <div id="barLbl" class="disp bLbl" style="bottom:calc(105px + env(safe-area-inset-bottom))">HER GRIP</div>
+  <div id="dizLbl" class="disp bLbl" style="bottom:calc(63px + env(safe-area-inset-bottom));color:#a9e9ff">DIZZY</div>
   <div id="buckBtn" class="disp">BUCK</div>
   <div id="trickBtn" class="disp">TRICK</div>
   <div id="count" class="disp"></div>

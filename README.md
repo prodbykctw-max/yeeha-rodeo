@@ -1,6 +1,6 @@
 # Yeeha Rodeo
 
-Riding game for LAYA's single "Yeeha". Two stages (club mechanical bull, outdoor rodeo stallion), two looks (Bayonetta, Frazetta), two modes (ride, buck).
+Riding game for LAYA's single "Yeeha". Two stages (club mechanical bull, outdoor rodeo stallion), two looks (Bayonetta, Frazetta), two modes (ride, be the beast).
 
 Play: the GitHub Pages site. `index.html` holds the game; the riders, horse, crowd and sound sit in `assets/` as small packs, so both have to be deployed together. Opening `index.html` straight from a folder does not work (the browser blocks the packs); use a small web server, or the single-file copy below.
 
@@ -26,7 +26,7 @@ Speed:
 - Links opened from Instagram, Facebook or TikTok run in that app's own browser, where every page layer that changes costs far more than the 3D does. So nothing on the page may change on every frame during a ride. Whatever moves (lean words, marks, swipe hint, finger trail, trick button) is drawn into the game's picture by `src/over.js`; `CUE` stands in for the old page element. Page text is written with `put()`, which skips repeats.
 - The ride moves by the time that really went by, handed out in even slices (`makeEven()` in `src/pace.js`). A new size is applied once the browser's bar has settled (`fit()`).
 - `?meter=1` shows how the ride really runs on that phone, in that app: go for a ride and read it on the score screen.
-- `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. `?lite=1` forces the phone version, `?lite=0` the computer version.
+- `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. Computers with a small built-in graphics chip get the phone version by themselves (`soft` in `src/data.js`). `?lite=1` forces the phone version, `?lite=0` the computer version.
 
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.
 
@@ -49,13 +49,19 @@ Nothing goes through anything (`src/solid.js`, `src/rider.js`): the animal's bar
 - `fit()` keeps wrists inside about 60 degrees (more with body weight on them) and elbows inside about 143. When a pose asks for more, the hand turns round what it is holding. A hand on the handle rolls round the bar to follow the forearm.
 - `clearOf()` pushes a free hand and what it carries (LAYA's hat, LaTheda's microphone) clear of the animal, the thighs, the shins and the body.
 - LAYA's hair slides off her face instead of hanging over it. Chad's hat comes off for the handstand, spins on his boot, and lands back on his head.
-After any change to a pose, a rider or an animal run `PLAYWRIGHT=<folder> node tools/test/touch.mjs`. It plays every trick on both stages and lists, in millimeters and degrees, anything that goes into anything else and any joint past a person's range.
+After any change to a pose, a rider or an animal run `PLAYWRIGHT=<folder> node tools/test/touch.mjs`. It plays every trick both ways round on both stages, then has the animal throw the rider around in beast mode, and lists, in millimeters and degrees, anything that goes into anything else and any joint past a person's range.
+
+The camera thumps once when something hits and is still again in about a third of a second (`settleShake()`, `thump()` in `src/game.js`). It runs down in every state of the game. It used to run down only while a body was falling, so one buck left the picture shaking for the rest of the ride. `node tools/test/steady.mjs` plays every trick, the beast's own trick and a throw, and fails if the camera is still jumping about afterwards.
 
 Dust (`src/dust.js`): outdoors every hoof that lands throws dust and grains, more when it lands hard. One draw.
 
 Tricks: three tiers for everybody, then one special each, once a ride, earned at 8 seconds: LAYA blows a kiss sidesaddle, Chad lies back and tips his hat, LaTheda goes on air. She says a line the first time and then every third time (`LINES`). Her lines are words on the screen only, no voice.
 
-The start (`EASE` in `src/game.js`): a long clear warning, a short wait, a small shove for one miss. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
+The big and the crazy ones (`src/moves.js`): seven big, eight crazy, and all three riders can do all of them. `draw()` is a bag: a rider goes through every trick in a tier before one comes back, in a new order each time, and it is remembered between rides on that phone. Which way round a trick turns is picked at random too. Each move there says where the body goes (`body`), which way each thigh and shin points (`legs`), what the arms do, where the camera stands (`shot`) and how much of the bucking is left under it (`calm`). `__trick('surf')` in the console plays one.
+
+Be the beast (`src/beast.js`): you play the bull or the horse. The rider slips to one side or dips, three knocks count it in, and you answer on the beat after them: flick that way to jerk, tap or swipe up to buck. Hold a finger out to the side to spin; a dizzy rider loses more on the next hit. Too soon, too late or the wrong move and the rider gets some grip back, so mashing never works. Four good ones in a row earn the beast's own trick (`beastTrick()`). The rider digs in once. `RULE` holds every number. After any change to it run `PLAYWRIGHT=<folder> node tools/test/beast.mjs`, which plays it with six kinds of pretend player and prints how long each one takes, and `node tools/test/thumb.mjs`, which checks what each finger move does.
+
+The start (`EASE` in `src/game.js`): a clear warning, a short wait, a small shove for one miss. The marks turn green the moment the swipe is right and the buck then comes sooner, and the praise lands with the swipe instead of after the throw. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
 
 The horse (`src/actors.js`): one skin over sixteen joints. The game still turns one head, one tail and two joints a leg; `flex()` carries that on into the neck, the feet and the hair, and `stand()` keeps the hooves on the dirt.
 
