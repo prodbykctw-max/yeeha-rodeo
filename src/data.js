@@ -3,7 +3,9 @@ import { PACKS, SIZES } from './packs.js';
 const q = new URLSearchParams(location.search);
 // a computer whose graphics chip is off (the browser draws with the processor), or is the small kind built into cheap laptops, gets the phone version too
 const soft = () => { try { const g = document.createElement('canvas').getContext('webgl'), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|basic render|Intel|UHD|Iris|Vega \d|Radeon\(TM\) Graphics/i.test(n) && !/\bArc\b/i.test(n); } catch (e) { return false; } };
-export const LITE = q.get('lite') ? q.get('lite') === '1' : (matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent) || soft());
+const PHONE = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+export const WEAK = !PHONE && soft();   // such a computer cannot get the next riders ready and draw a smooth picture at the same time
+export const LITE = q.get('lite') ? q.get('lite') === '1' : (PHONE || WEAK);
 const SIZE = LITE ? 'lo' : 'hi', got = {}, wait = ms => new Promise(r => setTimeout(r, ms));
 // how much of what we are waiting for has really come down
 const here = {}; let want = [], onLoad = null; const tell = () => { if (!onLoad) return; let a = 0, b = 0; for (const k of want) { a += SIZES[k] || 0; b += Math.min(here[k] || 0, SIZES[k] || 0); } onLoad(a ? b / a : 1); };
