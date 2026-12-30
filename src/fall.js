@@ -1,5 +1,6 @@
 // The fall: once a rider is thrown, the body is a set of heavy points held together by bones. It flies, fights the air, reaches for the ground,
 // hits it, rolls and comes to rest on top of whatever it landed on. Nothing here is a recording, so no two falls are the same.
+// It is a person, not a doll: the muscles hold the body together the whole way down, so limbs never flop on their own, the hips never fly up over the head, and one roll is the most it does.
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const G = 9.8, ITER = 12;
@@ -16,13 +17,15 @@ const APART = [['kL', 'kR', .19], ['aL', 'aR', .15], ['kL', 'aR', .15], ['kR', '
 
 export function makeFall(rider, o) {   // o: vel, dir (flat, the way the body goes over), spin, solid(p, r, out) pushes a point out of the stage, hit(strength, place)
   const { root, bones, joint } = rider, sc = root.scale.x, J = n => V(...joint[n]); root.updateWorldMatrix(true, true);
+  // both collarbones hang level. The right one was built with the arm up in the air, so that whole side turns down first.
+  const CR = M => { const v = V(...M), a = v.length(); return a > 1e-4 ? new THREE.Quaternion().setFromAxisAngle(v.divideScalar(a), a) : new THREE.Quaternion(); }, CQ = { L: new THREE.Quaternion(), R: CR(rider.collar.R) }, C0 = { L: bones.clavL.quaternion.clone(), R: bones.clavR.quaternion.clone() }, RIGHT = /^(uarm|larm|hand)R/, level = (n, p) => RIGHT.test(n) ? p.sub(J('clavR')).applyQuaternion(CQ.R).add(J('clavR')) : p;
   // where each point sits in the body as it was built
-  const B = N.map(n => { const [j, off] = P[n], p = J(j); if (off === 'tip') { const L = j === 'handL', e = J(L ? 'larmL' : 'larmR'); return p.add(p.clone().sub(e).normalize().multiplyScalar(rider.who === 'theda' && !L ? .165 : L ? .085 : .135)); } return p.add(V(...off)); });
-  const R = N.map(n => P[n][2] * sc * .55), W = N.map(n => 1 / (1 / P[n][3])), X = N.map((n, i) => B[i].clone().sub(J(P[n][0])).applyMatrix4(bones[P[n][0]].matrixWorld)), Q = X.map(x => x.clone()), U = X.map(() => V()), touch = new Float32Array(N.length);
-  const rest = (a, b) => B[I[a]].distanceTo(B[I[b]]) * sc, rigid = RIGID.map(([a, b]) => [I[a], I[b], rest(a, b)]), brace = BRACE.map(([a, b, lo, hi]) => [I[a], I[b], rest(a, b) * lo, rest(a, b) * hi]), apart = APART.map(([a, b, d]) => [I[a], I[b], d * sc]);
+  const B0 = N.map(n => { const [j, off] = P[n], p = J(j); if (off === 'tip') { const L = j === 'handL', e = J(L ? 'larmL' : 'larmR'); return p.add(p.clone().sub(e).normalize().multiplyScalar(rider.who === 'theda' && !L ? .165 : L ? .085 : .135)); } return p.add(V(...off)); }), B = B0.map((p, i) => level(P[N[i]][0], p.clone()));
+  const R = N.map(n => P[n][2] * sc * .55), W = N.map(n => 1 / (1 / P[n][3])), X = N.map((n, i) => B0[i].clone().sub(J(P[n][0])).applyMatrix4(bones[P[n][0]].matrixWorld)), Q = X.map(x => x.clone()), U = X.map(() => V()), touch = new Float32Array(N.length);
+  const rest = (a, b) => B[I[a]].distanceTo(B[I[b]]) * sc, rigid = RIGID.map(([a, b]) => [I[a], I[b], rest(a, b), X[I[a]].distanceTo(X[I[b]])]), brace = BRACE.map(([a, b, lo, hi]) => [I[a], I[b], rest(a, b) * lo, rest(a, b) * hi]), apart = APART.map(([a, b, d]) => [I[a], I[b], d * sc]);
   // the real surface: each outer point rides on the few points of its own bone
   const ON = { hips: 'hL hR c', spine: 'hL hR c', chest: 'sL sR c', neck: 'sL sR h', head: 'h', clavL: 'sL c', clavR: 'sR c', uarmL: 'sL eL', uarmR: 'sR eR', larmL: 'eL wL', larmR: 'eR wR', handL: 'wL tL', handR: 'wR tR', thighL: 'hL kL', thighR: 'hR kR', shinL: 'kL aL', shinR: 'kR aR', footL: 'aL oL', footR: 'aR oR' }, SK = [];
-  for (const [n, pts] of Object.entries(rider.hull())) { const on = ON[n].split(' ').map(k => I[k]); for (const q of pts) { const v = V(...q), w = on.map(i => 1 / (B[i].distanceTo(v) ** 2 + .0004)), s = w.reduce((a, x) => a + x, 0), ww = w.map(x => x / s), l = ww.reduce((a, x) => a + x * x, 0); SK.push({ n, at: v.sub(J(n)).multiplyScalar(sc), on, w: ww, l, o: V(), live: false }); } }
+  for (const [n, pts] of Object.entries(rider.hull())) { const on = ON[n].split(' ').map(k => I[k]); for (const q of pts) { const v = V(...q), v1 = level(n, v.clone()), w = on.map(i => 1 / (B[i].distanceTo(v1) ** 2 + .0004)), s = w.reduce((a, x) => a + x, 0), ww = w.map(x => x / s), l = ww.reduce((a, x) => a + x * x, 0); SK.push({ n, at: v.sub(J(n)).multiplyScalar(sc), on, w: ww, l, o: V(), live: false }); } }
   // ---- frames of the pelvis, the chest and the head, read from the points
   const mk = () => ({ x: V(), y: V(), z: V(), q: new THREE.Quaternion() }), m4 = new THREE.Matrix4(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
   const frame = (f, xl, xr, yt, yb, inv) => { f.x.copy(xl).sub(xr).normalize(); f.y.copy(yt).sub(yb); f.y.addScaledVector(f.x, -f.y.dot(f.x)).normalize(); f.z.crossVectors(f.x, f.y); f.q.setFromRotationMatrix(m4.makeBasis(f.x, f.y, f.z)); if (inv) f.q.multiply(inv); return f; };
@@ -37,9 +40,13 @@ export function makeFall(rider, o) {   // o: vel, dir (flat, the way the body go
   // ---- muscles: pull a limb toward a direction given in the body's own axes
   const aim = (q, from, to, dx, dy, dz, k) => { const a = X[I[from]], b = X[I[to]], L = rest0[from + to]; t1.set(dx, dy, dz).normalize().applyQuaternion(q).multiplyScalar(L).add(a).sub(b).multiplyScalar(k); b.add(t1); a.addScaledVector(t1, -.12); };
   const rest0 = {}; for (const [a, b] of RIGID) rest0[a + b] = rest(a, b);
-  const pose = (p, k) => { if (k <= 0) return; for (const [g, u, l, t, f] of [[1, p.uL, p.fL, p.tL, p.sL], [-1, p.uR, p.fR, p.tR, p.sR]]) { const s = g > 0 ? 'L' : 'R'; if (u) aim(che.q, 's' + s, 'e' + s, ...u, k); if (l) aim(che.q, 'e' + s, 'w' + s, ...l, k); if (t) aim(pel.q, 'h' + s, 'k' + s, ...t, k); if (f) aim(pel.q, 'k' + s, 'a' + s, ...f, k); } };
-  const flail = () => { const a = T * 10.5 + seed, l = T * 7.5 + seed; return { uL: [.80, .35 + .45 * Math.sin(a), .25 + .55 * Math.cos(a)], fL: [.45, .65 + .3 * Math.sin(a + .8), .4], uR: [-.80, .35 + .45 * Math.sin(a + 2.4), .25 + .55 * Math.cos(a + 2.4)], fR: [-.45, .65 + .3 * Math.sin(a + 3.2), .4],
-    tL: [.42, -.62, .55 + .45 * Math.sin(l)], sL: [.08, -.85, -.42 + .35 * Math.sin(l + 1)], tR: [-.42, -.62, .55 + .45 * Math.sin(l + 3.1)], sR: [-.08, -.85, -.42 + .35 * Math.sin(l + 4.1)] }; };
+  const pose = (p, k0, arms = 1, settle = 0) => { if (k0 <= 0) return; let k = k0; for (const [g, u, l, t, f] of [[1, p.uL, p.fL, p.tL, p.sL], [-1, p.uR, p.fR, p.tR, p.sR]]) { const s = g > 0 ? 'L' : 'R', leg = k0 * (1 - .9 * settle * smooth(.26, .46, xp('a' + s).y - o.top)); k = k0 * arms; if (u) aim(che.q, 's' + s, 'e' + s, ...u, k); if (l) aim(che.q, 'e' + s, 'w' + s, ...l, k); k = leg; if (t) aim(pel.q, 'h' + s, 'k' + s, ...t, k); if (f) aim(pel.q, 'k' + s, 'a' + s, ...f, k); } };
+  const flail = () => { const a = T * 6 + seed, l = T * 4.5 + seed; return { uL: [.80, .10 + .22 * Math.sin(a), .42 + .22 * Math.cos(a)], fL: [.25, .40 + .15 * Math.sin(a + .8), .80], uR: [-.80, .10 + .22 * Math.sin(a + 2.4), .42 + .22 * Math.cos(a + 2.4)], fR: [-.25, .40 + .15 * Math.sin(a + 3.2), .80],   // arms out for balance, knees up: the way a rider comes off
+    tL: [.26, -.66, .66 + .16 * Math.sin(l)], sL: [.04, -.80, -.58 + .12 * Math.sin(l + 1)], tR: [-.26, -.66, .66 + .16 * Math.sin(l + 3.1)], sR: [-.04, -.80, -.58 + .12 * Math.sin(l + 4.1)] }; };
+  const TUCK = { uL: [.50, -.45, .74], fL: [-.25, .45, .85], uR: [-.50, -.45, .74], fR: [.25, .45, .85], tL: [.20, -.62, .76], sL: [.02, -.66, -.75], tR: [-.20, -.50, .84], sR: [-.02, -.72, -.70] };   // the hit: arms in front of the chest, knees drawn in, everything tight
+  const HIT = { back: TUCK, side: TUCK, front: { uL: [.70, .10, .72], fL: [-.30, .62, .72], uR: [-.70, .10, .72], fR: [.30, .62, .72], tL: [.20, -.94, .26], sL: [.04, -.95, -.30], tR: [-.20, -.94, .26], sR: [-.04, -.95, -.30] } }, LY = { back: 0, front: 0, side: 0 };   // face down: hands under the shoulders and the legs long, so nobody ends up kneeling on their face
+  const blend = k => { const o = {}; let s = 0; for (const n in LY) s += LY[n]; for (const n in LY) { const w = LY[n] / (s || 1); if (w < .001) continue; const m = mix(HIT[n], REST[n], k); for (const j in m) { o[j] = o[j] || [0, 0, 0]; for (let i = 0; i < 3; i++) o[j][i] += m[j][i] * w; } } return o; };
+  const mix = (a, b, k) => { const o = {}; for (const n in a) o[n] = a[n].map((v, i) => v + (b[n][i] - v) * k); return o; };
   const reach = () => { const d = q => t4.set(0, -1, 0).applyQuaternion(t5q.copy(q).invert()).clone(), c = d(che.q), p = d(pel.q); return { uL: [.55 + c.x, c.y * .9 + .1, c.z + .2], fL: [.2 + c.x, c.y, c.z + .1], uR: [-.55 + c.x, c.y * .9 + .1, c.z + .2], fR: [-.2 + c.x, c.y, c.z + .1], tL: [.35 + p.x * .3, -.6, .75], sL: [.05, -.7, -.5], tR: [-.35 + p.x * .3, -.6, .75], sR: [-.05, -.7, -.5] }; };
   const t5q = new THREE.Quaternion(), A = sideL;   // A picks which leg bends, so both sides turn up
   const REST = {
@@ -51,30 +58,48 @@ export function makeFall(rider, o) {   // o: vel, dir (flat, the way the body go
     t1.copy(C).sub(A0).normalize(); t2.copy(K).sub(A0); t2.addScaledVector(t1, -t2.dot(t1)); t3.set(px, py, pz).normalize().applyQuaternion(q); t3.addScaledVector(t1, -t3.dot(t1)).normalize(); const along = t2.dot(t3), min = .30 * t2.length() + .004; if (along < min) { const g = Math.min(.05, min - along); K.addScaledVector(t3, g * .7); C.addScaledVector(t3, -g * .3); A0.addScaledVector(t3, -g * .1); } }
   function cone(a, b, q, x, y, z, max, L) { t1.set(x, y, z).normalize().applyQuaternion(q); t2.copy(X[b]).sub(X[a]).normalize(); const d = clamp(t1.dot(t2), -1, 1), an = Math.acos(d); if (an <= max) return; t3.copy(t2).addScaledVector(t1, -d).normalize(); t4.copy(t1).multiplyScalar(Math.cos(max)).addScaledVector(t3, Math.sin(max)).multiplyScalar(L).add(X[a]).sub(X[b]); X[b].addScaledVector(t4, .6); X[a].addScaledVector(t4, -.12); }
   const LEN = Object.fromEntries(Object.entries(rest0)), nrm = V(), was = V();
+  // Muscle tone. The speed of every point is split in two: how the whole body travels and turns, and what a limb does on its own. The first carries on, the second dies away fast, because the muscles hold it.
+  const MS = W.map(w => 1 / w), MT = MS.reduce((a, x) => a + x, 0), cm = V(), vm = V(), om = V(), Lm = V(), ine = new THREE.Matrix3(); let turned = 0, LAST = ''; const ST = X.map(() => V());
+  function tone(h, airborne, g) {
+    cm.set(0, 0, 0); vm.set(0, 0, 0); for (let i = 0; i < X.length; i++) { cm.addScaledVector(X[i], MS[i] / MT); vm.addScaledVector(U[i], MS[i] / MT); }
+    let xx = 1e-4, yy = 1e-4, zz = 1e-4, xy = 0, xz = 0, yz = 0; Lm.set(0, 0, 0); for (let i = 0; i < X.length; i++) { t1.copy(X[i]).sub(cm); t2.copy(U[i]).sub(vm); Lm.addScaledVector(t3.crossVectors(t1, t2), MS[i]); const { x, y, z } = t1, m = MS[i]; xx += m * (y * y + z * z); yy += m * (x * x + z * z); zz += m * (x * x + y * y); xy -= m * x * y; xz -= m * x * z; yz -= m * y * z; }
+    om.copy(Lm).applyMatrix3(ine.set(xx, xy, xz, xy, yy, yz, xz, yz, zz).invert()); const w = om.length();
+    // the turn itself: free in the air, and on the ground it only gets so far. What is left of one roll shrinks as it is used up.
+    let slow = 0; if (!airborne) { turned += w * h; const cap = 6.5 * (1 - smooth(1.6, 4.2, turned)) * (1 - smooth(.35, 1.2, g)) + .5; slow = w > cap ? (1 - cap / w) * Math.min(1, 16 * h) : 0; }
+    const keep = Math.exp(-(airborne ? 5 : 13) * h); for (let i = 0; i < X.length; i++) { t1.copy(X[i]).sub(cm); t2.crossVectors(om, t1); t3.copy(U[i]).sub(vm).sub(t2); U[i].copy(vm).addScaledVector(t2, 1 - slow).addScaledVector(t3, keep); }
+    if (!airborne && g > .1) for (const c of ['L', 'R']) { const k = smooth(.38, .75, xp('a' + c).y - o.top); if (k > 0) for (const n of ['a' + c, 'o' + c, 'k' + c]) { const u = U[I[n]]; u.y -= 30 * k * h; if (u.y > 0) u.y *= 1 - Math.min(1, 14 * k * h); } }   // and the boots do not fly up over everything
+    // the seat is the heavy end: once the shoulders are down the hips come down too, they do not go up and over
+    if (!airborne) { const up = (xp('hL').y + xp('hR').y) / 2 - (xp('c').y + xp('h').y) / 2, k = smooth(.06, .34, up); if (k > 0) for (const [n, f] of [['hL', 1], ['hR', 1], ['kL', .8], ['kR', .8], ['aL', .6], ['aR', .6], ['oL', .6], ['oR', .6]]) { const u = U[I[n]]; u.y -= 26 * k * f * h; if (u.y > 0) u.y *= 1 - Math.min(1, 20 * k * h); } }
+  }
+  const skin = () => { for (const s of SK) { if (!s.live) continue; t1.copy(s.o); for (let k = 0; k < s.on.length; k++) t1.addScaledVector(X[s.on[k]], s.w[k]); t2.copy(t1); if (!o.solid(t1, .004, nrm)) continue; t1.sub(t2); for (let k = 0; k < s.on.length; k++) { const i = s.on[k]; X[i].addScaledVector(t1, s.w[k] / s.l * .8); if (s.w[k] > .2) { touch[i] = 1; NR[i].copy(nrm); } } } };
   function step(h) {
-    T += h; const airborne = hitT < 0; frames(); fwd.set(0, 0, 1).applyQuaternion(che.q); const low = Math.min(xp('hL').y, xp('c').y, xp('h').y), falling = U[I.c].y < 0;
+    T += h; const airborne = hitT < 0, ease = smooth(0, .25, T); frames(); fwd.set(0, 0, 1).applyQuaternion(che.q); const low = Math.min(xp('hL').y, xp('c').y, xp('h').y), falling = U[I.c].y < 0;
+    for (let i = 0; i < X.length; i++) ST[i].copy(X[i]);
     // what the muscles do right now
-    if (airborne) { kind = falling && low < 1.15 ? 'reach' : 'air'; pose(kind === 'reach' ? reach() : flail(), kind === 'reach' ? .16 : .13); }
-    else { const g = T - hitT, lie = fwd.y > .42 ? 'back' : fwd.y < -.42 ? 'front' : 'side'; kind = lie; pose(REST[lie], .10 * smooth(.28, 1.0, g) * (1 - .9 * smooth(1.3, 2.3, g)));
+    if (airborne) { kind = falling && low < 1.15 ? 'reach' : 'air'; pose(kind === 'reach' ? reach() : flail(), .16 * smooth(0, .22, T)); }
+    else { const g = T - hitT, up = LAST === 'back' ? .22 : .42, dn = LAST === 'front' ? -.22 : -.42, lie = LAST = fwd.y > up ? 'back' : fwd.y < dn ? 'front' : 'side'; kind = lie;   /* once someone lies on their back they do not keep changing their mind */  for (const n in LY) LY[n] += ((n === lie ? 1 : 0) - LY[n]) * (g < h * 1.5 ? 1 : Math.min(1, 7 * h)); pose(blend(smooth(.40, 1.05, g)), (.17 - .10 * smooth(.35, .9, g)) * (1 - .55 * smooth(1.0, 1.8, g)), 1 - .85 * smooth(1.0, 1.6, g), smooth(.5, .9, g));   /* a leg left in the air comes down, arms go slack last */
       if (lie === 'side' && g > .25 && g < 2.2) { const s = (fwd.y >= -.05 ? 1 : -1) * .010 * smooth(.25, .7, g); t1.copy(fwd).cross(t2.set(0, 1, 0)); t3.copy(che.y).multiplyScalar(Math.sign(t1.dot(che.y)) || 1); for (const n of ['sL', 'sR', 'hL', 'hR']) { t4.copy(xp(n)).sub(xp('c')); t5.copy(t3).cross(t4).multiplyScalar(s * 2.2); xp(n).add(t5); } } }   // nobody stays balanced on one shoulder: tip over the way the body leans
     for (let i = 0; i < X.length; i++) { U[i].y -= G * h; Q[i].copy(X[i]); X[i].addScaledVector(U[i], h); touch[i] = 0; }
     const low0 = Math.min(...X.map(x => x.y)) < o.top + .45; if (low0) solve(); for (const s of SK) { s.live = false; if (!low0) continue; const hi = X[s.on[0]].y; if (hi > o.top + .6 && X[s.on[s.on.length - 1]].y > o.top + .6) continue; t1.copy(s.at).applyQuaternion(qw[s.n]).add(pw[s.n]); s.o.copy(t1); for (let k = 0; k < s.on.length; k++) s.o.addScaledVector(X[s.on[k]], -s.w[k]); s.live = o.near(t1); }
     for (let it = 0; it < ITER; it++) {
-      for (const [a, b, L] of rigid) { t1.copy(X[b]).sub(X[a]); const D = t1.length() || 1e-6, f = (D - L) / D / (W[a] + W[b]); X[a].addScaledVector(t1, f * W[a]); X[b].addScaledVector(t1, -f * W[b]); }
+      for (const [a, b, L1, L0] of rigid) { const L = L0 + (L1 - L0) * ease; t1.copy(X[b]).sub(X[a]); const D = t1.length() || 1e-6, f = (D - L) / D / (W[a] + W[b]); X[a].addScaledVector(t1, f * W[a]); X[b].addScaledVector(t1, -f * W[b]); }
       for (const [a, b, lo, hi] of brace) { t1.copy(X[b]).sub(X[a]); const D = t1.length() || 1e-6, L = clamp(D, lo, hi); if (L === D) continue; const f = (D - L) / D / (W[a] + W[b]) * .6; X[a].addScaledVector(t1, f * W[a]); X[b].addScaledVector(t1, -f * W[b]); }
       for (const [a, b, L] of apart) { t1.copy(X[b]).sub(X[a]); const D = t1.length() || 1e-6; if (D >= L) continue; const f = (D - L) / D / (W[a] + W[b]) * .5; X[a].addScaledVector(t1, f * W[a]); X[b].addScaledVector(t1, -f * W[b]); }
       if (it % 3 === 0) { frames(); for (const [s, g] of [['L', 1], ['R', -1]]) { const h0 = I['h' + s], k = I['k' + s], a = I['a' + s], s0 = I['s' + s], e = I['e' + s], w = I['w' + s];
-        hinge(h0, k, a, LEN['h' + s + 'k' + s], LEN['k' + s + 'a' + s], pel.q, g * .35, .15, 1, .46, .985); hinge(s0, e, w, LEN['s' + s + 'e' + s], LEN['e' + s + 'w' + s], che.q, g * .55, -.35, -.75, .42, .975);
+        hinge(h0, k, a, LEN['h' + s + 'k' + s], LEN['k' + s + 'a' + s], pel.q, g * .35, .15, 1, .46, .985); hinge(s0, e, w, LEN['s' + s + 'e' + s], LEN['e' + s + 'w' + s], che.q, g * .55, -.35, -.75, .54, .975);
         cone(h0, k, pel.q, g * .34, -.66, .67, 1.05, LEN['h' + s + 'k' + s]); cone(s0, e, che.q, g * .85, .12, .30, 1.45, LEN['s' + s + 'e' + s]); cone(a, I['o' + s], pel.q, 0, -.5, .7, 1.25, LEN['a' + s + 'o' + s]); } }
       for (let i = 0; i < X.length; i++) if (o.solid(X[i], R[i], nrm)) { touch[i] = 1; NR[i].copy(nrm); }
-      if (it % 4 === 3) for (const s of SK) { if (!s.live) continue; t1.copy(s.o); for (let k = 0; k < s.on.length; k++) t1.addScaledVector(X[s.on[k]], s.w[k]); t2.copy(t1); if (!o.solid(t1, .004, nrm)) continue; t1.sub(t2); for (let k = 0; k < s.on.length; k++) { const i = s.on[k]; X[i].addScaledVector(t1, s.w[k] / s.l * .8); if (s.w[k] > .2) { touch[i] = 1; NR[i].copy(nrm); } } }
+      if (it % 4 === 3) skin();
     }
-    let hard = 0, where = null, sp = 0; const g = airborne ? 0 : T - hitT, calm = airborne ? 0 : smooth(.5, 1.9, g);
+    if (low0) { skin(); skin(); }   // the skin has the last word
+    if (!airborne) { const g = T - hitT, a = smooth(1.2, 1.7, g), b = smooth(1.8, 2.3, g); if (a > 0) for (let i = 0; i < X.length; i++) X[i].lerp(ST[i], Math.max(b, touch[i] ? a : 0)); if (a > 0) { for (let i = 0; i < X.length; i++) o.solid(X[i], R[i], nrm); skin(); } }   // what has come to rest stays put: no twitching hands
+    let hard = 0, where = null, sp = 0; const g = airborne ? 0 : T - hitT, calm = airborne ? 0 : smooth(.4, 1.5, g);
     for (let i = 0; i < X.length; i++) { was.copy(U[i]); U[i].copy(X[i]).sub(Q[i]).divideScalar(h);
       if (touch[i]) { nrm.copy(NR[i]); const vn = was.dot(nrm), n1 = U[i].dot(nrm); if (vn < -.6 && -vn > hard && (i <= I.h)) { hard = -vn; where = X[i]; } t1.copy(U[i]).addScaledVector(nrm, -n1); t1.multiplyScalar(Math.max(0, 1 - (o.grip || 9) * h)); const up = Math.max(n1, vn < -1.2 ? -vn * (o.bounce || .16) : 0); U[i].copy(t1).addScaledVector(nrm, Math.min(up, 2.2)); }
-      U[i].multiplyScalar(1 - (airborne ? .10 : .9 + 14 * calm) * h); const v = U[i].length(); if (v > 14) U[i].multiplyScalar(14 / v); sp = Math.max(sp, v); }
+      U[i].multiplyScalar(1 - (airborne ? .10 : .9 + 14 * calm * (touch[i] || X[i].y - o.top < R[i] + .05 ? 1 : .12)) * h);   /* what lies on the ground stops, what is still up in the air falls at the speed things fall */ const v = U[i].length(); if (v > 14) U[i].multiplyScalar(14 / v); sp = Math.max(sp, v); }
+    tone(h, airborne, g);
     if (hard) { if (hitT < 0) hitT = T; o.hit && o.hit(hard, where); }
-    if (hitT < 0 && T > 2.2) hitT = T; if (hitT >= 0 && T - hitT > 1.0 && sp < .10) still += h; else still = 0; if (still > .25 || (hitT >= 0 && T - hitT > 3)) done = true;
+    if (hitT < 0 && T > 2.2) hitT = T; if (hitT >= 0 && T - hitT > 1.0 && sp < .16) still += h; else still = 0; if (still > .2 || (hitT >= 0 && T - hitT > 3)) done = true;
   }
   // ---- put the skeleton where the points are
   const qw = {}, pw = {}, qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
@@ -86,13 +111,13 @@ export function makeFall(rider, o) {   // o: vel, dir (flat, the way the body go
     frames(); frame(hed, xp('sL'), xp('sR'), xp('h'), mid(X, 'sL', 'sR', t1), hInv);
     const m = mid(X, 'hL', 'hR', V()); qw.hips.copy(pel.q); pw.hips.copy(J('hips')).sub(mid(B, 'hL', 'hR', t1)).multiplyScalar(sc).applyQuaternion(pel.q).add(m);
     place('spine'); qw.spine.slerpQuaternions(pel.q, che.q, .45); place('chest'); qw.chest.copy(che.q).multiply(qb.setFromAxisAngle(t1.set(1, 0, 0), -br)); place('neck'); qw.neck.slerpQuaternions(che.q, hed.q, .5); place('head'); qw.head.copy(hed.q);
-    for (const s of ['L', 'R']) { place('clav' + s); qw['clav' + s].copy(che.q); place('uarm' + s); swing('uarm' + s, 'larm' + s, xp('e' + s), qw['clav' + s]); twist('uarm' + s, 'larm' + s, 'hand' + s, xp('e' + s), xp('w' + s)); place('larm' + s); swing('larm' + s, 'hand' + s, xp('w' + s), qw['uarm' + s]); place('hand' + s);
+    for (const s of ['L', 'R']) { place('clav' + s); qw['clav' + s].copy(C0[s]).slerp(CQ[s], smooth(0, .25, T)).premultiply(che.q); place('uarm' + s); swing('uarm' + s, 'larm' + s, xp('e' + s), qw['clav' + s]); twist('uarm' + s, 'larm' + s, 'hand' + s, xp('e' + s), xp('w' + s)); place('larm' + s); swing('larm' + s, 'hand' + s, xp('w' + s), qw['uarm' + s]); place('hand' + s);
       t5.copy(B[I['t' + s]]).sub(J('hand' + s)).normalize().applyQuaternion(qw['larm' + s]); t2.copy(xp('t' + s)).sub(xp('w' + s)).normalize(); qw['hand' + s].copy(qa.setFromUnitVectors(t5, t2)).multiply(qw['larm' + s]);
       place('thigh' + s); swing('thigh' + s, 'shin' + s, xp('k' + s), pel.q); twist('thigh' + s, 'shin' + s, 'foot' + s, xp('k' + s), xp('a' + s)); place('shin' + s); swing('shin' + s, 'foot' + s, xp('a' + s), qw['thigh' + s]); place('foot' + s);
       t5.copy(B[I['o' + s]]).sub(J('foot' + s)).normalize().applyQuaternion(qw['shin' + s]); t2.copy(xp('o' + s)).sub(xp('a' + s)).normalize(); qw['foot' + s].copy(qa.setFromUnitVectors(t5, t2)).multiply(qw['shin' + s]); }
   }
   function skeleton(br) { solve(br);
-    for (const n in bones) { if (/^(hat|mic|f\d|elb|kne)/.test(n)) continue; const p = par[n]; if (!p) { bones[n].position.copy(pw[n]).divideScalar(sc); bones[n].quaternion.copy(qw[n]); } else bones[n].quaternion.copy(qa.copy(qw[p]).invert()).multiply(qw[n]); }
+    for (const n in bones) { if (/^(hat|mic|f\d|elb|kne|sho)/.test(n)) continue; const p = par[n]; if (!p) { bones[n].position.copy(pw[n]).divideScalar(sc); bones[n].quaternion.copy(qw[n]); } else bones[n].quaternion.copy(qa.copy(qw[p]).invert()).multiply(qw[n]); }
   }
   root.position.set(0, 0, 0); root.quaternion.identity(); skeleton(0);   // from here on the bones carry the place themselves
   return {
