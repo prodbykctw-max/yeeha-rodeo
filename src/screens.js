@@ -38,7 +38,7 @@ export const CSS = `
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
   @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
-  #say{position:absolute;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));padding:0 5vw;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(6.9vw,40px);line-height:1.18;color:#fff;text-shadow:0 0 16px #0b0610,0 0 6px #0b0610,0 3px 0 #58102a;opacity:0;transform:translateY(14px);transition:opacity .18s,transform .3s cubic-bezier(.2,1.3,.4,1);text-wrap:balance}
+  #say{position:absolute;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));padding:0 5vw;text-align:center;font-family:'Marker','Arial Black',sans-serif;font-size:min(6.9vw,40px);line-height:1.18;color:#fff;text-shadow:0 0 16px #0b0610,0 0 6px #0b0610,0 3px 0 #58102a;opacity:0;transform:translateY(14px);transition:opacity .18s,transform .3s cubic-bezier(.2,1.3,.4,1);text-wrap:balance}
   #say.show{opacity:1;transform:none}
   #say b{display:table;margin:0 auto 8px;padding:3px 13px 4px;font-weight:400;font-size:.62em;background:#d61f2c;color:#fff;border-radius:7px 5px 8px 4px;transform:rotate(-1.6deg);text-shadow:none}
   #say.show~#tip{visibility:hidden!important}
@@ -118,6 +118,9 @@ export const CSS = `
   #trickBtn{position:absolute;bottom:calc(158px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));min-width:98px;height:98px;padding:0 10px;display:none;align-items:center;justify-content:center;text-align:center;line-height:1;
     font-size:19px;color:transparent;pointer-events:auto;cursor:pointer;border:3.5px solid transparent;border-radius:50%;touch-action:none}   /* only the place to tap: its face is drawn in the picture (over.js) */
   #trickBtn.show{display:flex}
+  #trickBtn.t4{box-sizing:border-box;width:164px;height:126px;border-radius:18px;bottom:calc(214px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right))}   /* the signature move is a lit sign, nothing like the round trick buttons */
+  @media (orientation:landscape){#trickBtn.t4{bottom:calc(120px + env(safe-area-inset-bottom))}}
+  @media (orientation:portrait) and (max-height:639px){#trickBtn.t4{width:138px;height:108px;bottom:calc(150px + env(safe-area-inset-bottom));right:calc(9px + env(safe-area-inset-right))}}
   #buckBtn::after{content:'';position:absolute;inset:-3px;border-radius:inherit;opacity:0;will-change:opacity;pointer-events:none;box-shadow:0 0 34px rgba(125,255,154,.95)}#buckBtn.hot::after{opacity:1}
   #buckBtn.whip{border-color:#ff2a6a;box-shadow:0 5px 0 #9a5a10,0 0 26px rgba(255,42,106,.75)}
   .pressed{transition:transform .06s ease-out,box-shadow .06s ease-out !important}
