@@ -23,7 +23,6 @@ function stand(c, g, foot, knee) { const h = v1.copy(c.hip[g > 0 ? 0 : 1]).multi
 const TUCK = (g, o = .16) => [[g * o, .46, .88], [g * .06, -.92, -.30]];
 /* body(c): puts the root in place. legs(g, c): g is 1 for the left leg, -1 for the right; [thigh direction, shin direction] and how: 'root' = as the body sees it, 'seat' = as the animal sees it. w: how much of that counts.
    arms: [right, left], or a function. grip: a hand stays on the handle. spine, head: extra bend. land: when they come back down. calm: how much of the bucking is left. */
-const spurBeat = u => { const t = C((u - .17) / .63) * 4, f = t % 1; return t >= 4 || t <= 0 ? 0 : f < .42 ? E(f / .42) : 1 - E((f - .42) / .58); };   // quick up to the shoulders, a long rake back
 const punch = u => { const t = (u - .15) / .105, i = Math.floor(t), f = t - i; if (t < 0 || i > 5) return ['n', 0]; const s = i % 2 ? -1 : 1; return [f < .62 ? (s > 0 ? 'r' : 'l') : 'n', s * Math.sin(PI * C(f / .95)) * .34]; };
 const pump = u => { const t = C((u - .235) / .45) * 3; return t >= 3 ? 0 : .5 - .5 * Math.cos(2 * PI * (t % 1)); };
 export const LOOP = 2 * PI * 1.35;   // the lasso goes round a bit more than once a second
@@ -33,8 +32,8 @@ export const does = (who, n) => !(NOT[who] || []).includes(n) && (!MOVES[n] || !
 export const MOVES = {
   // ---------------- big
   backward: { tier: 2, name: 'BACKWARDS!', dur: 3.0, calm: .8, shot: { r: 3.9, y: 1.5, at: 1.76, side: .55, face: 2.4, pan: .25 }, land: [.24, .97],
-    body(c) { const on = seg(c.u, .05, .25), off = seg(c.u, .77, .97), h = on < 1 ? on : off; c.stay = 1 - Math.min(1, c.k * 2); Q1.copy(c.keep).slerp(Q2.identity(), Math.min(1, c.k * 2)); c.R.quaternion.copy(Q1).multiply(Q3.setFromAxisAngle(Y, c.v * PI * (on + off))); c.pos.set(0, .54 * (Math.sin(PI * on) + Math.sin(PI * off)), -.10 * on * (1 - off)); c.turn = on > .5 && off < .5 ? -1 : 1; c.hug = on >= 1 && off <= 0 ? 1 : Math.max(E(1 - h * 4), E(h * 4 - 3)); },
-    legs: (g, c) => { const s = Math.max(Math.sin(PI * seg(c.u, .05, .25)), Math.sin(PI * seg(c.u, .77, .97))); return [[g * 1.0, .42, .45], [g * .62, -.02, .30], 'root', s]; }, arms: c => c.u > .30 && c.u < .72 ? ['up', 'wide'] : ['side', 'side'], head: -.06 },
+    body(c) { const on = seg(c.u, .05, .25), off = seg(c.u, .77, .97), h = on < 1 ? on : off; c.stay = 1 - Math.min(1, c.k * 2); Q1.copy(c.keep).slerp(Q2.identity(), Math.min(1, c.k * 2)); c.R.quaternion.copy(Q1).multiply(Q3.setFromAxisAngle(Y, c.v * PI * (on + off))); c.pos.set(0, (c.two ? .66 : .54) * (Math.sin(PI * on) + Math.sin(PI * off)), -.10 * on * (1 - off)); c.turn = on > .5 && off < .5 ? -1 : 1; c.hug = on >= 1 && off <= 0 ? 1 : Math.max(E(1 - h * 4), E(h * 4 - 3)); },
+    legs: (g, c) => { const s = Math.max(Math.sin(PI * seg(c.u, .05, .25)), Math.sin(PI * seg(c.u, .77, .97))); return c.two ? [[g * .62, .50, .70], [g * .16, -.80, -.12], 'root', s] : [[g * 1.0, .42, .45], [g * .62, -.02, .30], 'root', s]; }, arms: c => c.two ? ['flex', 'flex'] : c.u > .30 && c.u < .72 ? ['up', 'wide'] : ['side', 'side'], head: -.06 },
   superman: { tier: 2, name: 'SUPERMAN!', dur: 2.9, grip: true, shot: { r: 4.3, y: 1.35, at: 1.72, side: 1.35, face: 1.35, pan: .22 }, spine: -.16, head: -.52,
     body(c) { const e = E(c.k), up = .02 * Math.sin(c.u * 26); Q1.setFromAxisAngle(X, PI * .415 + up); const a = c.arm * c.sc * .95; hang(c, Q1, v4.set(c.two ? 0 : .085, BAR.y + a * .62, BAR.z - a * .76), e, .20); },
     legs: (g, c) => { const n = 1 - E((c.k - .50) / .50), o = .05 + .20 * Math.max(0, Math.sin((c.u - .3) * PI * 5)) * C(c.k * 2 - 1) + 1.25 * n; return [[g * o, -1 + .75 * n, -.10 + .30 * n], [g * o * .8, -1 + .55 * n, -.16], 'root', E(c.k * 1.9)]; }   /* the feet swing out round the hips, then come together behind */, arms: ['fly', 'hold'] },
@@ -57,9 +56,6 @@ export const MOVES = {
   boxing: { tier: 2, only: 'chad', name: 'THROWING HANDS!', dur: 3.1, calm: .9, shot: { r: 3.6, y: 1.5, at: 1.78, side: 1.75, face: .85, pan: .2 }, click: [.20, .305, .41, .515, .62, .725],
     body(c) { const e = E(c.k); c.stay = 1; c.hug = 1; c.yaw = punch(c.u)[1]; c.R.quaternion.copy(c.keep).multiply(Q1.setFromAxisAngle(X, .10 * e)); },
     legs: () => [[0, -1, 0], [0, -1, 0], 'root', 0], arms: c => c.u > .05 && c.u < .86 ? { r: ['jab', 'guard'], l: ['guard', 'jab'], n: ['guard', 'guard'] }[punch(c.u)[0]] : null, spine: .10 },   /* no hands on the bull: right, left, right, left, right, left */
-  spurs: { tier: 2, only: 'chad', name: 'SPUR IT!', dur: 2.9, grip: true, snug: true, calm: .9, shot: { r: 3.9, y: 1.35, at: 1.60, side: 1.30, face: 1.25, pan: .22 }, click: [.24, .38, .52, .66], spine: -.10, head: .30,
-    body(c) { const e = E(c.k), s = spurBeat(c.u); c.stay = 1 - e * .6; Q1.setFromAxisAngle(X, -.40 - .14 * s); c.R.quaternion.copy(c.keep).slerp(Q1, e * .85); c.pos.set(0, .035 * e * s, -.05 * e); },
-    legs: (g, c) => { const s = spurBeat(c.u), m = (a, b) => a + (b - a) * s; return [[g * m(.46, .66), m(-.74, .16), m(.50, .92)], [g * m(-.10, .20), m(-.76, -.46), m(-.70, .74)], 'seat', E(c.k * 1.15)]; }, arms: ['spur', 'hold'] },   /* boots up on the shoulders, then raked back, like a bronc rider */
   lasso: { tier: 2, only: 'chad', name: 'LASSO!', dur: 3.2, grip: true, calm: .85, shot: { r: 4.7, y: 1.35, at: 2.02, side: 1.15, face: 1.0, pan: .28 }, rope: true,
     body(c) { const e = E(c.k), a = c.u * 3.2 * LOOP; c.stay = 1; c.hug = 1; c.R.quaternion.copy(c.keep).multiply(Q1.setFromEuler(EU.set(-.05 * e + .035 * e * Math.cos(a), 0, .035 * e * Math.sin(a)))); },
     legs: () => [[0, -1, 0], [0, -1, 0], 'root', 0], arms: c => c.u > .04 && c.u < .90 ? ['whirl', 'hold'] : null, head: -.10 },

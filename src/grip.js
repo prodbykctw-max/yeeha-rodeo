@@ -1,6 +1,6 @@
 // What a rider holds on to: a leather-wrapped handle in front of the seat. The bull and the horse both carry one in the same place, so every hand fits both.
 import * as THREE from 'three';
-export const BAR = { y: .145, z: .30, r: .0108, half: .108 };   // measured from the seat
+export const BAR = { y: .145, z: .37, r: .0108, half: .130 };   // measured from the seat
 // low(x, z): how high the back is there, measured from the seat
 export function handle(low, leather, metal) { const g = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z), { y, z, r, half } = BAR, foot = half + .022;
   const c = new THREE.CatmullRomCurve3([V(-foot, low(-foot, z) - .02, z + .004), V(-foot, (low(-foot, z) + y) * .5, z + .003), V(-half, y - .010, z), V(-half * .62, y, z), V(half * .62, y, z), V(half, y - .010, z), V(foot, (low(foot, z) + y) * .5, z + .003), V(foot, low(foot, z) - .02, z + .004)], false, 'centripetal');
