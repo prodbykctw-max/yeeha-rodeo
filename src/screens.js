@@ -36,6 +36,9 @@ export const CSS = `
   .bLbl{position:absolute;left:calc(18px + env(safe-area-inset-left));font-size:11px;letter-spacing:.02em;color:#ffb7cd;display:none}   /* the bars themselves are drawn in the picture (over.js) */
   .shout.up #banner{bottom:auto;top:12%} .shout.up #sub{bottom:auto;top:calc(12% + min(24vw,12vh) + 6px)} .shout.up #tip{visibility:inherit!important}
   @media (orientation:landscape){.shout.up #sub{top:calc(12% + 20vh + 4px)} .shout.up #banner,.shout.up #sub{left:env(safe-area-inset-left);right:52%}}
+  /* as the beast the marks and the bars are at the bottom, so what you just did is said in one line under the clock, over the rider's head and never across the face. Sideways it goes to the left */
+  .beast:not(.thrown) #banner{top:calc(env(safe-area-inset-top) + 56px)}
+  @media (orientation:landscape){.beast:not(.thrown) #banner{top:calc(env(safe-area-inset-top) + 40px);left:env(safe-area-inset-left);right:54%;font-size:min(6vw,54px)!important}}
   /* thrown: the words go up top and the card to the side, so nothing covers the rider */
   .thrown #banner{top:calc(env(safe-area-inset-top) + 58px);font-size:min(12vw,64px)} .thrown #sub{top:calc(env(safe-area-inset-top) + 66px + min(14vw,76px))}
   @media (orientation:landscape){.thrown #banner,.thrown #sub{right:min(400px,46vw)} .thrown #overCard{left:auto;right:calc(22px + env(safe-area-inset-right));width:min(38vw,360px);transform:translate(0,130%)} .thrown #overCard.show{transform:translate(0,0) rotate(-.6deg)}}
@@ -47,6 +50,7 @@ export const CSS = `
   @media (orientation:landscape) and (max-height:560px){#tip{left:46%}}
   .thrown #buckBtn,.thrown .bLbl{visibility:hidden}
   .beast #tip{left:calc(18px + env(safe-area-inset-left));right:128px;bottom:calc(24px + env(safe-area-inset-bottom));text-align:left}   /* the lean words have the left side */
+  @media (max-width:360px) and (orientation:portrait){.beast #tip{font-size:10px;line-height:1.25;bottom:calc(10px + env(safe-area-inset-bottom))}}   /* the smallest phones: two short lines under the bars, not across them */
   /* ----- overlays ----- */
   .ov{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
     background:linear-gradient(180deg,rgba(8,4,14,0) 30%,rgba(8,4,14,.5) 74%,rgba(8,4,14,.88) 100%);opacity:0;pointer-events:none;transition:opacity .3s}
