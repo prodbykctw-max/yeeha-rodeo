@@ -3,7 +3,7 @@ import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
 import { solid as outside } from './solid.js';
 import { buildDust } from './dust.js';
-import { LITE, pack, idle, expect, pictureAgain } from './data.js';
+import { LITE, WEAK, pack, idle, expect, pictureAgain } from './data.js';
 import { clubReady, buildClub, buildMech, mirror, smile } from './stages.js';
 import { SMILE_ASPECT } from './smile.js';
 import { makeFall, makeHat } from './fall.js';
@@ -87,7 +87,7 @@ const targeted = fn => { const was = renderer.getRenderTarget(); renderer.setRen
 // ---- Getting things ready, in small steps, while something else is on the screen.
 // Whatever the player is waiting for goes first and at full speed (rush). Everything else steps aside until it is done, and stops for good the moment a ride starts.
 let rush = null, rested = 0, overAt = 0; const LATER = new Error('later'), DONE = new Set(), rkey = (nm, w) => nm + '|' + wkey(w.st, w.lk);
-const free = () => !window.__ok || ui === 'menu' || (ui === 'over' && performance.now() - overAt > 700);
+const free = () => !window.__ok || ui === 'menu' || (ui === 'over' && !WEAK && performance.now() - overAt > 700);   // on a weak computer the screen after a fall stays smooth: what the player picks next is made ready when he picks it
 let creep = null;   // moves the rope along with every step that gets done
 const mine = k => !!rush && rush.includes(k);
 let hush = 0; addEventListener('pointerdown', () => { hush = performance.now() + 450; }, true);   // a finger on the screen: whatever is being done on the quiet stops and lets the answer through

@@ -26,7 +26,7 @@ Speed:
 - Links opened from Instagram, Facebook or TikTok run in that app's own browser, where every page layer that changes costs far more than the 3D does. So nothing on the page may change on every frame during a ride. Whatever moves (lean words, marks, swipe hint, finger trail, trick button) is drawn into the game's picture by `src/over.js`; `CUE` stands in for the old page element. Page text is written with `put()`, which skips repeats.
 - The ride moves by the time that really went by, handed out in even slices (`makeEven()` in `src/pace.js`). A new size is applied once the browser's bar has settled (`fit()`).
 - `?meter=1` shows how the ride really runs on that phone, in that app: go for a ride and read it on the score screen.
-- `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. `?lite=1` forces the phone version, `?lite=0` the computer version.
+- `src/pace.js` watches the frame time and gives up extras one step at a time on a slow device only. Computers with a small built-in graphics chip get the phone version by themselves (`soft` in `src/data.js`). `?lite=1` forces the phone version, `?lite=0` the computer version.
 
 Surfaces: `src/detail.js` adds grain (coat, leather, denim, hair, felt, dirt), baked contact shading, edge light and arena dust. `?fx=0` shows the look without them; `?fx=maps,ao,rim,dust` picks parts.
 
