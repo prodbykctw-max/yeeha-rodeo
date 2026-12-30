@@ -60,7 +60,7 @@ export const MOVES = {
     body(c) { const e = E(c.k), a = c.u * 3.2 * LOOP; c.stay = 1; c.hug = 1; c.R.quaternion.copy(c.keep).multiply(Q1.setFromEuler(EU.set(-.05 * e + .035 * e * Math.cos(a), 0, .035 * e * Math.sin(a)))); },
     legs: () => [[0, -1, 0], [0, -1, 0], 'root', 0], arms: c => c.u > .04 && c.u < .90 ? ['whirl', 'hold'] : null, head: -.10 },
   pushups: { tier: 2, only: 'chad', name: 'PUSH UPS!', dur: 3.5, grip: true, calm: .5, shot: { r: 4.2, y: 1.45, at: 1.72, side: 1.42, face: 1.35, pan: .14 }, click: [.31, .46, .61], spine: -.06, head: -.42,
-    body(c) { const e = E(c.k), dip = pump(c.u), a = c.arm * c.sc, h = .93 - .36 * dip; Q1.setFromAxisAngle(X, PI * (.475 - .03 * dip)); hang(c, Q1, v4.set(0, BAR.y + a * h, BAR.z + a * (.10 + .10 * dip)), e, .22); },
+    body(c) { const e = E(c.k), dip = pump(c.u), a = c.arm * c.sc, h = .93 - .30 * dip; Q1.setFromAxisAngle(X, PI * (.475 - .03 * dip)); hang(c, Q1, v4.set(0, BAR.y + a * h, BAR.z + a * (.10 + .10 * dip)), e, .22); },
     legs: (g, c) => { const n = 1 - E((c.k - .45) / .55), o = .055 + 1.2 * n; return [[g * o, -1 + .72 * n, -.03 + .30 * n], [g * o * .85, -1 + .55 * n, -.07], 'root', E(c.k * 1.9)]; }, arms: ['hold', 'hold'] },   /* flat out on two hands, down and up three times */
   // ---------------- crazy
   onearm: { tier: 3, only: 'chad', name: 'ONE ARM HANDSTAND!', dur: 3.7, plant: true, grip: true, tall: true, one: true, shot: { r: 4.8, y: 1.05, at: 2.06, side: 1.0, face: 1.0, pan: .3 },
