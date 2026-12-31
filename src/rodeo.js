@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pack, picture, LITE } from './data.js';
-import { crowd } from './crowd.js';
+import { crowd, mulberry } from './crowd.js';
+const RAIL = ['0', '2', '3h', '4h', '6', '7h'];
 import { SMILE_ASPECT } from './smile.js';
 import { LOGO_ASPECT } from './brand.js';
 import { tex, onLogo, onSmile, logoIm, smile } from './stages.js';
@@ -67,7 +68,11 @@ export function rodeo(scene, L, rng, lite) {
   { const W = 4096, H = 384, all = (x, w, h) => { x.fillStyle = R.sign[0]; x.fillRect(0, 0, w, h); x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = `${h * .74}px Marker`; for (const [t, px] of [['YEEHA', .185], ['RODEO', .815]]) { x.fillStyle = R.sign[2]; x.fillText(t, w * px, h * .565); x.fillStyle = R.sign[1]; x.fillText(t, w * px, h * .525); } };
     const t = onLogo(tex(W, H, all), (x, w, h) => { all(x, w, h); const lh = h * .78, lw = lh * LOGO_ASPECT; x.drawImage(logoIm, w / 2 - lw / 2, h * .11, lw, lh); });
     const ha = .40, sg = new THREE.CylinderGeometry(RF - .9, RF - .9, 2.45, 36, 1, true, Math.PI - ha, ha * 2); t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: t, roughness: .8, side: THREE.BackSide })); sm.position.y = 8.35; g.add(sm); const fr = []; for (let i = 0; i <= 6; i++) { const a = Math.PI - ha + i / 6 * ha * 2; fr.push(pipe(V(a, RF - .8, 7.05), V(a, RF - .8, 9.62), .05, 6)); } add(fr, steel); }
-  const ch = crowd(g, spots.filter(() => rng() < .82).map(s => ({ x: Math.sin(s.a) * s.r, y: s.y, z: Math.cos(s.a) * s.r, face: s.a + Math.PI })), 91, R.crowdPal, false);
+  const ch = crowd(g, spots.filter(() => rng() < .82).map(s => ({ x: Math.sin(s.a) * s.r, y: s.y, z: Math.cos(s.a) * s.r, face: s.a + Math.PI })), 91, R.crowdPal, false, { lift: R.lift, light: 1.1 });
+  // and all the way round, folks leaning on the rail in twos and threes: wherever you look during a trick there is somebody to see it
+  const rail = [], q = mulberry(17); for (let a = .30; a < 6.2832 + .05;) { const n = 1 + Math.floor(q() * 4); for (let i = 0; i < n; i++) { const da = Math.abs(((a - Math.PI + 9.4248) % 6.2832) - 3.1416); if (da > 1.06 && Math.abs(a - 1.62) > .30) { const r = 25.52 + q() * .10; rail.push({ x: Math.sin(a) * r, y: 0, z: Math.cos(a) * r, face: a + Math.PI + (q() - .5) * .5 }); } a += (.62 + q() * .30) / 25.5; } a += (.8 + q() * (lite ? 2.6 : 2.2)) / 25.5; }
+  for (let i = 0; i < 11; i++) { const a = Math.PI * .5 - .15 + i * .039 + (q() - .5) * .012, r = 27.95 + q() * .5; rail.push({ x: Math.sin(a) * r, y: 2.45, z: Math.cos(a) * r, face: a + Math.PI }); }   // and the ones who work the chutes, up on the deck
+  const ch2 = crowd(g, rail, 57, R.crowdPal, false, { only: RAIL, lift: R.lift, light: 1.1 });
 
   // ---- bucking chutes and the announcer's stand over them
   { const C = Math.PI * .5, red = new THREE.MeshStandardMaterial({ color: R.chute, roughness: .55, metalness: .25 }), bars = [], posts = [], deck = []; for (let i = 0; i < 4; i++) { const a = C - .16 + i * .107, a2 = a + .092; for (let k = 0; k < 7; k++) bars.push(pipe(V(a, 26.2, .3 + k * .28), V(a2, 26.2, .3 + k * .28), k === 0 || k === 6 ? .035 : .025, 6)); for (const q of [a, a2, (a + a2) / 2]) bars.push(pipe(V(q, 26.2, .2), V(q, 26.2, 2.06), .035, 6)); }
@@ -93,7 +98,7 @@ export function rodeo(scene, L, rng, lite) {
   const fill = new THREE.DirectionalLight(R.fill[0], R.fill[1]); fill.position.set(-8, 9, 30); scene.add(fill);   // a white board held up to the riders' faces, so no one is half in the dark
   scene.fog = new THREE.FogExp2(R.fog, R.fogD);
   { const dust = tex(128, 128, x => { const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,235,205,.5)'); q.addColorStop(1, 'rgba(255,235,205,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128); }); for (let i = 0; i < 10; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dust, color: R.dustCol, transparent: true, opacity: .03 + rng() * .05, depthWrite: false })); s.position.set((rng() - .5) * 11, .3 + rng() * .8, (rng() - .5) * 9 - 1.2); const k = 1.6 + rng() * 2.6; s.scale.set(k, k * .5, 1); g.add(s); } }
-  return { g, sunDir, envScene, crowds: [ch], envI: R.envI, exposure: R.exposure };
+  return { g, sunDir, envScene, crowds: [ch, ch2], toss: { paper: [...R.banners.slice(0, 1).flat(), R.banners[3][0], '#fff4dc', '#ffd24a'], hats: ['#d8c49a', '#5e3f26', '#e8e0cc', '#2a2420'], key: R.sun, keyI: R.tossI, dir: sunDir, amb: R.tossAmb, up: 15, inn: 9, fall: 1.15, size: .20, wide: .62 }, envI: R.envI, exposure: R.exposure };
 }
 export const WIND = { value: 0 };
 // soft random patches, worked out once and read from a small picture: far cheaper than working them out for every dot on the screen

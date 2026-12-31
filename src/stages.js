@@ -74,7 +74,10 @@ export function buildClub(scene, L, rng, lite) {
     const cd = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), glow(C.neon[(x | 0) % 3 < 0 ? 0 : 1], 3)); cd.position.set(x, 1.12, z); g.add(cd); }
   // crowd ring (dark, rim-lit)
   const spots = []; for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2 + rng() * .1, r = 4.6 + rng() * 3.2; const x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > 2.2 && Math.abs(x) < 4.2) continue; spots.push({ x, y: 0, z, face: Math.atan2(-x, -z) + (rng() - .5) * .4 }); }
-  const ch = crowd(g, spots, 33, C.crowdPal, true);
+  const ch = crowd(g, spots, 33, C.crowdPal, true, { lift: C.lift });
+  // and a second row standing behind them, so the place is full
+  const back = [], taken = [...spots], q = mulberry(29), room = (x, z) => !(x < .6 && z < -6.9) && !(x > 7.4 && z < 1.6) && ![[-9, -4], [-10.5, 1], [9.5, -3], [10, 2], [8, 6.5], [-8, 6]].some(t => Math.hypot(x - t[0], z - t[1]) < .85) && Math.abs(x) < 13; for (let i = 0; i < 900 && back.length < (lite ? 30 : 38); i++) { const a = 1.35 + q() * 3.6, r = 5.6 + q() * 4.0, x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > 2.0 || !room(x, z) || taken.some(s => Math.hypot(s.x - x, s.z - z) < .62)) continue; const s = { x, y: 0, z, face: Math.atan2(-x, -z) + (q() - .5) * .4 }; back.push(s); taken.push(s); }
+  const ch2 = crowd(g, back, 71, C.crowdPal, true, { only: ['0', '2', '3h', '5', '6', '7'], lod: 1, lift: C.lift });
   // lights
   scene.add(new THREE.HemisphereLight(C.amb, 0x080510, .3));
   const key = new THREE.SpotLight(C.key, 170, 22, .5, .55, 1.6); key.position.set(1.5, 6.4, 4.2); key.target.position.set(0, 1.2, 0); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.bias = -.0004; scene.add(key, key.target);
@@ -89,6 +92,6 @@ export function buildClub(scene, L, rng, lite) {
     m.position.set(...pos).addScaledVector(dir.clone().normalize(), len / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize()); g.add(m); };
   beam([1.5, 6.4, 4.2], [0, .2, 0], C.key, .026); beam([-3.5, 5.4, -5.2], [0, .4, 0], C.rim, .045); beam([5.5, 4.4, -2.5], [0, .4, 0], C.neon[2], .035);
   scene.fog = new THREE.FogExp2(C.fog, C.fogD); scene.background = new THREE.Color(0x05040a);
-  return { g, crowds: [ch], exposure: 1, envI: .35, neon: NE };
+  return { g, crowds: [ch, ch2], toss: { paper: [C.neon[0], '#ffd24a', '#fff0e0', C.neon[2]], hats: ['#d8c49a', '#5e3f26', '#e8e0cc', '#4a4038'], key: C.key, keyI: .8, dir: new THREE.Vector3(.2, .8, .55), amb: C.tossAmb, up: 9, inn: 3.2, fall: .85, size: .062, wide: .95 }, exposure: 1, envI: .35, neon: NE };
 }
 

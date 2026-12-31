@@ -89,15 +89,35 @@ Be the beast (`src/beast.js`): you play the bull or the horse. The rider slips t
 
 The score (`src/score.js`): time and tricks make one number. A second is worth 100 and a trick 250, a big one 500, a crazy one 1,000, the signature 2,500, plus 50 for every buck ridden out during it. Each gear (nine seconds) multiplies all of it, so gear 3 pays three times. A qualified ride adds 500. On the screen: the score, under it the seconds and what points are multiplied by. The page is touched ten times a second at most, and what a trick pays rolls up. The card at the end lists where the points came from, and the lines always add up to the score. The best score is kept on that phone (`yeeha.score`). As the beast nothing changed: there the quickest throw is the best one. After any change run `PLAYWRIGHT=<folder> node tools/test/score.mjs`: pretend players of every level ride, and it prints how much of a score is time and how much is tricks (about half and half for somebody good). It fails if the card doesn't add up, a trick isn't paid by its gear, or the best score is forgotten.
 
-The start (`EASE` in `src/game.js`): a clear warning, a short wait, a small shove for one miss. The marks turn green the moment the swipe is right and the buck then comes sooner, and the praise lands with the swipe instead of after the throw. The first call after a trick comes in under half a second and warns a little longer. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
+The start (`EASE` in `src/game.js`): a clear warning, a short wait, a small shove for one miss. The marks turn green the moment the swipe is right and the buck then comes sooner, and the praise lands with the swipe instead of after the throw. The first call after a trick comes in under half a second and warns a little longer; after a crazy one or a signature it waits a second (`BASK`), arm in the air, while the crowd goes off. The warning shortens and the shove grows with the clock. `PLAYWRIGHT=<folder> node tools/test/ease.mjs` rides it with five kinds of pretend player and prints how long each one lasts.
 
 The horse (`src/actors.js`): one skin over sixteen joints. The game still turns one head, one tail and two joints a leg; `flex()` carries that on into the neck, the feet and the hair, and `stand()` keeps the hooves on the dirt.
+
+## The crowd
+
+A trick is an event for the crowd, and the level of the trick says how big an event (`src/event.js`, one table):
+
+| Level | While the rider is in the air | When it lands |
+|---|---|---|
+| 1 a trick | a few look up | about half of them clap |
+| 2 a big one | they lean in, some phones up | nearly everybody claps, more than half have an arm up |
+| 3 a crazy one | dead still, phones up, lights on, a held "oooh" | everybody at once: arms up, jumping, hats and cut paper in the air, a full roar with whistles, the light swells on them, the camera glides back so you can see it, and there is a second to soak it up before the next call |
+| 4 the signature | the same, with more phones | the same, longer, and it comes back a second time |
+
+It goes off at the landing (`peakOf()` in `src/game.js`), never at the tap. A clean swipe gets a few hands. Every trick in a ride warms them up a bit. When a rider falls they gasp, wait, and then clap for the ride it was; a new best gets the roar. As the beast, throwing the rider gets it.
+
+- **Bodies:** `src/crowd.js`. Each person has their own point where they start clapping, lose it, or lift a phone, all worked out on the graphics chip. The phones are real ones in real hands. The club has a second row; the rodeo has folks all along the rail and on the chute deck, so there is somebody behind a trick from any side. At the rodeo the camera also stands on the side that has the stands behind the rider, and the horse runs straighter under a crazy trick.
+- **Hats and paper:** `src/toss.js`, two draws and nothing when nothing is in the air. A piece that would come between you and the rider's face is not drawn.
+- **Voices:** `assets/crowd.*.bin`, made by `tools/crowd/mix.py` from recordings of real people by Joseph Sardin at BigSoundBank.com, given away as CC0 (public domain). The list is at the top of that file.
+- The light on the crowd swells over half a second and fades over seconds. It never flashes.
+- `node tools/test/crowd.mjs` rides every trick with every rider in both places and checks all of this.
 
 ## Where things come from
 - Horse: "Rigged Horse" by Lyndon Daniels, rigged by ChadM, CC0 (opengameart.org/content/rigged-horse). Reshaped, repainted and given new hair here.
 - Grounds, brick, boards, denim and leather: Poly Haven, CC0.
 - Lettering: Permanent Marker by Font Diner (Apache 2.0).
 - Announcer: made with Kokoro (Apache 2.0).
+- The crowd's claps, cheers and whistles: Joseph Sardin, BigSoundBank.com, CC0.
 - Bodies: MakeHuman, CC0. 3D engine: three.js, MIT.
 - LAYA's logo, lips and song belong to LAYA.
 
