@@ -99,12 +99,12 @@ A trick is an event for the crowd, and the level of the trick says how big an ev
 
 | Level | While the rider is in the air | When it lands |
 |---|---|---|
-| 1 a trick | a few look up | about half of them clap |
-| 2 a big one | they lean in, some phones up | nearly everybody claps, more than half have an arm up |
-| 3 a crazy one | dead still, phones up, lights on, a held "oooh" | everybody at once: arms up, jumping, hats and cut paper in the air, a full roar with whistles, the light swells on them, the camera glides back so you can see it, and there is a second to soak it up before the next call |
+| 1 a trick | a few hands | about half of them clap |
+| 2 a big one | some of them clap and cheer, some phones up | nearly everybody claps, more than half have an arm up |
+| 3 a crazy one | a little cheering that builds, more phones up with the lights on | everybody at once: arms up, jumping, hats and cut paper in the air, a full roar with whistles, the light swells on them, the camera glides back so you can see it, and there is a second to soak it up before the next call |
 | 4 the signature | the same, with more phones | the same, longer, and it comes back a second time |
 
-It goes off at the landing (`peakOf()` in `src/game.js`), never at the tap. A clean swipe gets a few hands. Every trick in a ride warms them up a bit. When a rider falls they gasp, wait, and then clap for the ride it was; a new best gets the roar. As the beast, throwing the rider gets it.
+It goes off at the landing (`peakOf()` in `src/game.js`), never at the tap. A clean swipe gets a few hands. Every trick in a ride warms them up a bit. When a rider falls they go "aaaahhhh" and lurch forward with their hands up, and only then clap for the ride it was; a new best gets the roar. As the beast it is the same "aaaahhhh" while the rider flies, and the roar when they hit. What they give in the air is 25 to 30 percent of the landing, in people and in loudness (`up` in the table), however hot the ride is.
 
 - **Bodies:** `src/crowd.js`. Each person has their own point where they start clapping, lose it, or lift a phone, all worked out on the graphics chip. The phones are real ones in real hands. The club has a second row; the rodeo has folks all along the rail and on the chute deck, so there is somebody behind a trick from any side. At the rodeo the camera also stands on the side that has the stands behind the rider, and the horse runs straighter under a crazy trick.
 - **Hats and paper:** `src/toss.js`, two draws and nothing when nothing is in the air. A piece that would come between you and the rider's face is not drawn.

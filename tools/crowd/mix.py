@@ -9,9 +9,9 @@ Every recording is by Joseph Sardin, BigSoundBank.com, given away as CC0 (public
   2479 to 2484     a bar after a band has played: cheers and claps
   2487             the same bar: fingers in the mouth, whistling
 
-ooh    the whole place holding its breath while the rider is in the air. The game bends it up as they rise, and down when they fall
+aah    somebody falls: the whole place goes "aaaahhhh", mouths wide open, and it sinks as they go down
 clap   a trick: some claps, a voice or two
-cheer  a big one: most of the room
+cheer  a big one: most of the room. Played low, it is also what they do while the rider is still in the air
 roar   a crazy one: everybody, on their feet, with whistles. The signature plays it in waves"""
 import sys, os, subprocess, json, gzip, struct, hashlib, re, glob
 import numpy as np
@@ -39,10 +39,13 @@ class Mix:
     def done(s, lufsish):   # even loudness, no clipping
         b = filt(s.b, 'highpass', 110); w = int(.4 * SR); e = np.sqrt(np.convolve((b ** 2).mean(1), np.ones(w) / w, 'same')).max(); b *= 10 ** (lufsish / 20) / e; b = np.tanh(b * 1.05) / 1.05; p = np.abs(b).max(); return b * min(1, .92 / p)
 S = {}
-# in the air: held voices with the top taken off, so the mouths sound round
-m = Mix(2.9)
-for n, at, frm, dur, db, sp, pan in [('2483', 0, .62, 1.6, 0, .74, -.4), ('2483', 1.15, .70, 1.6, 0, .78, .3), ('2479', 0, .55, 2.2, 1, .70, .3), ('2482', .1, .30, .9, -2, .72, .7), ('2482', 1.2, .30, .9, -2, .66, -.6), ('0237', .05, .1, 1.3, -3, .60, -.1), ('0236', 1.0, .2, 1.4, -3, .58, .1)]: m.put(n, at, frm, dur, db, sp, pan, fin=.35, fout=.5, lp=880)
-S['ooh'] = m.env((0, 0), (.5, .55), (2.0, 1), (2.45, 1), (2.9, 0)).done(-13)
+# somebody falls. Only the stretches where they are really holding an open "ah" (the two loudest tones of the voice near 750 and 1200), laid over each other so nobody seems to breathe, then slowed down as it goes so it sinks
+m = Mix(3.4)
+for n, frm, dur, sp, db, pans in [('2482', .28, .85, 1.0, 3, (-.3, .3)), ('2479', .75, 1.9, .95, 2, (.5, -.2)), ('2483', .72, 1.2, .93, 0, (-.7, .6)), ('0236', .10, 1.5, .86, 1, (.2, -.5)), ('0237', .05, 1.1, .84, -1, (.8, -.8)), ('2486', .70, .9, .97, -3, (-.1, .4))]:
+    at, i = {'2482': 0, '2479': .02, '2483': .05, '0236': .03, '0237': .09, '2486': .12}[n], 0
+    while at < 3.0: m.put(n, at, frm, dur, db, sp, pans[i % 2], fin=.05 if not i else .22, fout=.26, hp=260, lp=5200, swap=i % 2 == 1); at += dur / sp - .24; i += 1
+def sink(b, v0, v1, sec): n = int(sec * SR); v = np.interp(np.arange(n) / n, [0, .25, 1], [v0, v0, v1]); x = np.cumsum(v); x = x[x < len(b) - 1]; return np.stack([np.interp(x, np.arange(len(b)), b[:, c]) for c in (0, 1)], 1)
+m.b = sink(m.b, 1.04, .80, 2.9); S['aah'] = m.env((0, .75), (.12, 1), (1.05, 1), (1.9, .55), (2.9, 0)).done(-11)
 # a trick
 m = Mix(2.9).put('0019', 0, 3.0, 2.9, 0, 1, 0, fin=.14).put('2481', .03, .10, 2.4, 0, .94, -.5).put('2482', .16, .08, 2.0, -5, 1.04, .6)
 S['clap'] = m.env((0, 1), (1.0, 1), (1.9, .45), (2.9, 0)).done(-14)
