@@ -8,7 +8,9 @@ import { clubReady, buildClub, buildMech, mirror, smile } from './stages.js';
 import { SMILE_ASPECT } from './smile.js';
 import { makeFall, makeHat } from './fall.js';
 import { makePost } from './post.js';
-import { mulberry, crowdStep, peopleReady } from './crowd.js';
+import { mulberry, crowdStep, hatShape, peopleReady } from './crowd.js';
+import { LEVEL, newRoom, room } from './event.js';
+import { buildToss } from './toss.js';
 import { LOOKS } from './looks.js';
 import { setRim } from './detail.js';
 import { rodeo, rangeReady, WIND } from './rodeo.js';
@@ -18,7 +20,7 @@ import { makePace, makeEven, METER, APP } from './pace.js';
 import { makeOver, CUE } from './over.js';
 import { PTS, gearAt, pay, total, num, tally } from './score.js';
 import { BAR } from './grip.js';
-import { MOVES, moveBody, draw, does } from './moves.js';
+import { MOVES, moveBody, draw, deal, does } from './moves.js';
 import { RULE, newBeast, runBeast, judge, settle, dig, sway } from './beast.js';
 import { LOGO } from './brand.js';
 
@@ -53,7 +55,7 @@ addEventListener('resize', () => { if (STEPS[menuStep - 1] === 'who') nameTag(wh
 // ---------- world ----------
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
-function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, B: newBeast(), view: 0, over: false, fell: false, best: S ? S.best : +store('yeeha.score') || 0, pts: 0, score: 0, shown: 0, hudAt: -1, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, turn: 0, side: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: .8, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, hype: 0, coil: 0, earned: 0, style: 0, sig: false, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, calls: 0, was: [], praise: 0, missed: 0, landed: 0, trickReady: false, trick: null, tricks: 0, shaky: false, lastTrick: '' }; }
+function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, B: newBeast(), view: 0, over: false, fell: false, best: S ? S.best : +store('yeeha.score') || 0, pts: 0, score: 0, shown: 0, hudAt: -1, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, turn: 0, side: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: .8, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, coil: 0, earned: 0, style: 0, sig: false, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, calls: 0, was: [], praise: 0, missed: 0, landed: 0, trickReady: false, trick: null, tricks: 0, shaky: false, lastTrick: '' }; }
 // ---------- worlds ----------
 // Each stage and look is built once and kept, and so is each rider. Picking one only moves things that are already there.
 const worlds = new Map(), KEEP = 4, riders = {};
@@ -68,10 +70,11 @@ function makeWorld(st, lk) {
   let mech = null, bull = null, mount, hard, dust = null;
   if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; hard = outside(mech.pivot, mount); still(scene, mech.pivot, [mech.seat]); still(scene, mech.turn, [mech.seat]); still(scene, mech.lift, [mech.seat]); still(scene, mech.root, [mech.pivot, mech.turn, mech.lift, ...mech.links.map(l => l.g)]); }
   else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; { const at = outside(bull.body, mount), q = bull.body.scale, t = new THREE.Vector3(); hard = (p, n) => { const d = at(t.set(p.x / q.x, p.y / q.y, p.z / q.z), n); if (n) n.set(n.x / q.x, n.y / q.y, n.z / q.z).normalize(); return d; }; }   /* the hide gives with the body */ dust = buildDust(scene, lk === 'bayonetta' ? 0xe2c59d : 0xc99a68, stageObj.sunDir); }
+  const toss = buildToss(scene, stageObj.crowds, hatShape(), stageObj.toss);
   const puffs = []; for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, color: st === 'club' ? 0x4a4046 : lk === 'bayonetta' ? 0x8f7048 : 0x5c3a20, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
   const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.06, .4, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.3, contrast: 1.34, vig: .2, lift: [0, 0, 0], gain: [1, 1, 1] }); }
   if (st === 'rodeo' && lk === 'frazetta') Lp.grade = Object.assign({}, L.grade, { gain: [1.06, .98, .89] });
-  return { st, lk, scene, L, Lp, stageObj, env: null, mech, bull, mount, hard, dust, puffs, home: snap((mech || bull).root), used: 0, did: 0 };
+  return { st, lk, scene, L, Lp, stageObj, env: null, mech, bull, mount, hard, dust, toss, puffs, home: snap((mech || bull).root), used: 0, did: 0 };
 }
 function lightWorld(w) {   // photograph the empty stage once, for reflections
   if (w.env) return; const beast = (w.mech || w.bull).root; beast.visible = false;
@@ -140,7 +143,7 @@ function buildWorld() {
   const r = getRider(who); if (rider && rider !== r) { rider.root.visible = true; if (rider.root.parent) rider.root.parent.remove(rider.root); } rider = r; if (r.lk !== look) { r.wear(look); r.lk = look; }
   { const k = rkey(who, w); if (!RS.has(k)) RS.set(k, Promise.resolve()); DONE.add(k); } r.root.visible = true; putBack(w.home); putBack(r.home); if (r.root.parent !== mount) mount.add(r.root); r.faceShade(w.st !== 'club' || who === 'chad');   /* one hard club spot under the chin reads as a smudge on the neck. His hat brim still shades his face */ r.solid = w.hard; r.limbs = w.bull ? [...[w.bull.legs.fL, w.bull.legs.fR].map(l => [l.up, l.lo]), ...w.bull.neck, ...[w.bull.legs.hL, w.bull.legs.hR].map(l => [l.up, l.lo])] : null;
   document.body.classList.remove('thrown'); { const r0 = rider; setTimeout(() => r0.hull(), 500); }   // worked out ahead, so the throw itself never waits
-  rider.reset(); for (const u of w.puffs) u.sp.visible = false; if (w.dust) w.dust.clear(); for (const h of HF) h.y = 9;
+  rider.reset(); for (const u of w.puffs) u.sp.visible = false; if (w.dust) w.dust.clear(); w.toss.clear(); for (const h of HF) h.y = 9;
   renderer.toneMapping = stageName === 'club' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = stageObj.exposure ?? 1;   // the club burns neon on purpose; daylight is softer on skin
   setRim(look, stageName, stageObj.sunDir);
   setCam(); if (w.mech) w.mech.update(); if (!w.env) lightWorld(w);
@@ -223,7 +226,7 @@ function initAudio() {
     const t0 = AC.currentTime + .05; src.start(t0, ls); musicT0 = t0;
     window.__music = { src: 'yeeha', loopStart: +ls.toFixed(4), loopEnd: +le.toFixed(4), dur: +buf.duration.toFixed(3), sr };
   }).catch(synthFallback);
-  loadCalls();
+  loadCalls(); loadRoom();
   snd.then(p => AC.decodeAudioData(part(p, p.meta.bite))).then(b => { biteBuf = b; window.__biteDur = +b.duration.toFixed(3); }).catch(() => {});
 }
 function sBurst(dur, freq, gain, type) {
@@ -270,12 +273,24 @@ function sSting() { if (!AC) return; const t0 = AC.currentTime;
   for (const [fr, dt2] of [[440, 0], [554, .06], [659, .12]]) { const o = AC.createOscillator(), gn = AC.createGain();
     o.type = 'triangle'; o.frequency.value = fr;
     gn.gain.setValueAtTime(.0001, t0 + dt2); gn.gain.exponentialRampToValueAtTime(.11, t0 + dt2 + .03); gn.gain.exponentialRampToValueAtTime(.001, t0 + dt2 + .55);
-    o.connect(gn); gn.connect(master); o.start(t0 + dt2); o.stop(t0 + dt2 + .7); }
-  sCheer(.9); }
-function sSig() { if (!AC) return; const t0 = AC.currentTime; [587, 740, 880, 1175].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + i * .085; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.13, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + (i > 2 ? .9 : .35)); o.connect(g); g.connect(master); o.start(t); o.stop(t + 1); }); sCheer(.9); }   // four notes going up: only ever heard for a signature move
-function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;
+    o.connect(gn); gn.connect(master); o.start(t0 + dt2); o.stop(t0 + dt2 + .7); } }
+function sSig() { if (!AC) return; const t0 = AC.currentTime; [587, 740, 880, 1175].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), t = t0 + i * .085; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.13, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + (i > 2 ? .9 : .35)); o.connect(g); g.connect(master); o.start(t); o.stop(t + 1); }); room.nod(E, .30); sRoom('cheer', .20, { len: 2.4, over: 1 }); }   // four notes going up: only ever heard for a signature move
+function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;   // the hum of the place, louder for a moment
   crowdG.gain.cancelScheduledValues(t0); crowdG.gain.setValueAtTime(crowdG.gain.value, t0);
   crowdG.gain.linearRampToValueAtTime(.028 + .16 * (amt || .6), t0 + .25); crowdG.gain.linearRampToValueAtTime(.028, t0 + 1.6); }
+// ---- the crowd's voice: real people (tools/crowd/mix.py). ooh, clap, cheer, roar
+let voices = null; const VO = {};
+function loadRoom() { if (voices || !AC) return; voices = pack('crowd', false).then(async p => { for (const k in p.meta) { const [at, n] = p.meta[k]; VO[k] = await AC.decodeAudioData(p.bin.slice(p.at + at, p.at + at + n)); } }).catch(() => { voices = null; }); }
+function sRoom(k, vol, { rate = 1, to = rate, wait = 0, from = 0, len = 0, over = .4 } = {}) { if (!AC) return null; if (!VO[k]) { sCheer(vol * 1.6); return null; }
+  vol *= .5;   // over the song when it lands, by about as much as a real house is over the speakers, and never on top of it for long
+  const t = AC.currentTime + wait, b = AC.createBufferSource(), g = AC.createGain(), n = len || (VO[k].duration - from) / Math.min(rate, to); b.buffer = VO[k]; b.playbackRate.setValueAtTime(rate, t); if (to !== rate) b.playbackRate.linearRampToValueAtTime(to, t + n); g.gain.setValueAtTime(from ? 0 : vol, t); if (from) g.gain.linearRampToValueAtTime(vol, t + .09); if (len) { g.gain.setValueAtTime(vol, t + Math.max(.1, n - over)); g.gain.linearRampToValueAtTime(0, t + n); } b.connect(g); g.connect(master); b.start(t, from); b.stop(t + n + .05); return g; }
+// ---- what a trick does to the crowd. While the rider is in the air they hold their breath; when it lands they let go. How much is set by the trick's level (event.js)
+const E = newRoom(), PEAK = { kiss: .50, kick: .46, say: .84, handstand: .84, flair: .86, spin: .90, scissor: .80, nohands: .55, hatfan: .55, layback: .55, rear: .45 };
+const peakOf = n => MOVES[n] ? MOVES[n].land ? MOVES[n].land[MOVES[n].land.length - 1] : MOVES[n].tier < 2 ? .55 : .84 : PEAK[n] || .8;   // the moment everybody has been waiting for: the landing, or the best of the pose
+function crowdUp(lvl, at) { room.up(E, lvl, at); const g = sRoom('ooh', [0, .10, .19, .34, .36][lvl], { rate: .92, to: 1.16, len: at + .12, over: .14 }); if (g) S.hush = g; }
+function crowdGo(lvl) { room.land(E, lvl); if (lvl < 2) sRoom('clap', .30); else if (lvl < 3) sRoom('cheer', .36); else { sRoom('roar', lvl > 3 ? .62 : .54); sRoom('cheer', .24, { rate: .95, wait: 1.9 }); if (lvl > 3) sRoom('roar', .46, { rate: .95, wait: 2.6 }); camStep(); world.toss.go(lvl, cam); haptic(); }
+  glow(lvl > 2 ? 'ride' : 'trick'); }
+function crowdStepOn(dt) { room.step(E, dt, S.over ? 0 : Math.min(.24, .045 * (S.tricks || 0))); if (world) { world.toss.step(dt); if (rider) { world.toss.face.setFromMatrixPosition(rider.bones.head.matrixWorld); world.toss.face.y += .07; } } S.fan = (S.fan || 0) + (((S.trick ? S.trick.went && S.trick.lvl > 2 && mode === 'ride' && !S.over : S.t < (S.bask || 0) && !S.over) ? 1 : 0) - (S.fan || 0)) * (1 - Math.exp(-dt * 1.9)); }
 // ---------- input ----------
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); const held = keys[e.key]; keys[e.key] = 1; if (mode === 'bull' && !held && !e.repeat) { if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') doBuck(); if (e.key === 'ArrowLeft' || e.key === 'a') doJerk(-1); if (e.key === 'ArrowRight' || e.key === 'd') doJerk(1); } if ((e.key === ' ' || e.key === 't') && ui === 'play' && mode === 'ride') doTrick(); });
@@ -412,7 +427,7 @@ async function startRide() {
     if (ui !== 'count') return;
     if (k >= seq.length) { $('count').textContent = ''; document.body.classList.remove('counting'); banner('', ''); setUi('play'); return; }
     const c = $('count'); c.textContent = seq[k]; c.style.fontSize = k < go ? '' : fitted(seq[k], W * .86, Math.min(H * .34, 200)) + 'px'; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
-    if (k < go) sThud(false); else { sCheer(.7); sWhoosh(); }
+    if (k < go) sThud(false); else { room.nod(E, .34); sRoom('cheer', .20, { len: 2.6, over: 1.2 }); sWhoosh(); }
     k++; setTimeout(tick, k > go ? 450 : 620);
   };
   tick();
@@ -462,11 +477,11 @@ const EASE = { warn: () => ramp(1.28, .66, 3, 24), gap: () => ramp(.58, .38, 4, 
 function sTick(i) { sBurst(.05, [1000, 1350, 1900][i], [.34, .40, .52][i], 'bandpass'); }   // knock, knock, now
 const PRAISE = ['NICE', 'CLEAN', 'SMOOTH', 'YES', 'EASY', 'THAT WAY']; let praised = -1;
 function leanResult(good) {   // a good lean grows the streak; the streak earns bigger tricks; a miss only resets the streak
-  AIM.res = { good, t: performance.now() }; if (good) { let i; do i = (Math.random() * PRAISE.length) | 0; while (i === praised); praised = i; $('cueT').textContent = PRAISE[i] + (S.streak ? ' x' + (S.streak + 1) : ''); haptic(); S.hype = Math.min(1.2, (S.hype || 0) + .3); sCheer(.14 + .05 * Math.min(8, S.streak)); glow('trick'); } else $('cueT').textContent = 'HOLD ON'; $('cue').className = 'show ride word ' + (good ? 'good' : 'bad'); S.praise = .55;
+  AIM.res = { good, t: performance.now() }; if (good) { let i; do i = (Math.random() * PRAISE.length) | 0; while (i === praised); praised = i; $('cueT').textContent = PRAISE[i] + (S.streak ? ' x' + (S.streak + 1) : ''); haptic(); room.nod(E, .13); sRoom('clap', .07 + .012 * Math.min(8, S.streak), { from: .05 + Math.random() * .5, len: 1.1, over: .7, rate: .95 + Math.random() * .1 }); glow('trick'); } else $('cueT').textContent = 'HOLD ON'; $('cue').className = 'show ride word ' + (good ? 'good' : 'bad'); S.praise = .55;
   if (!good) { S.streak = 0; S.missed++; return; } S.missed = 0; S.landed++; S.streak++; if (!S.sig && S.tricks >= SIG.tricks && S.style >= SIG.style && S.streak >= SIG.run) { S.sig = true; return trickUnlock(4); } for (let t = 3; t >= 1; t--) if (S.streak >= (t === 1 && !S.tricks ? 2 : TIER_AT[t])) { if (t > (S.earned || 0)) trickUnlock(t); break; } }
 function startTrick(n, name, dur) {
-  S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; S.hype = 1.25; trickCue(false);
-  const quiet = n === 'say' && !name; sCheer(quiet ? .25 : 1); if (!quiet) sWhoosh(); haptic(); S.trickGear = S.gear || 1; S.got = pay(PTS.trick[S.trickTier || 1], S.trickGear); if (mode === 'ride') { S.pts += S.got; shout(name, '+' + num(S.got)); } else banner(name, ''); wordsFor(mode === 'ride' ? dur * 1000 + 120 : 1300); }
+  S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; trickCue(false); S.trick.lvl = mode === 'ride' ? S.trickTier || 1 : 2; S.trick.peak = dur * peakOf(n); if (stageName !== 'club' && mode === 'ride' && !(S.air > .05)) { const sh = SHOTS[n], a = Math.atan2(-S.px, -33 - S.pz), off = k => Math.abs(Math.atan2(Math.sin(S.heading + k * sh.side - a), Math.cos(S.heading + k * sh.side - a))); S.flip = sh && !sh.turn && off(-1) < off(1) ? -1 : 1; }   /* the camera stands on whichever side has the stands behind the rider */ crowdUp(S.trick.lvl, S.trick.peak);
+  const quiet = n === 'say' && !name; if (!quiet) sWhoosh(); haptic(); S.trickGear = S.gear || 1; S.got = pay(PTS.trick[S.trickTier || 1], S.trickGear); if (mode === 'ride') { S.pts += S.got; shout(name, '+' + num(S.got)); } else banner(name, ''); wordsFor(mode === 'ride' ? dur * 1000 + 120 : 1300); }
 function trickBuck() { const p = pay(PTS.buck, S.trickGear); S.pts += p; S.got = (S.got || 0) + p;   // every buck ridden out while a trick is on pays too
   const c = document.body.classList; haptic(); if (!c.contains('shout') || c.contains('up')) return;   /* the trick's words are gone already: count it, say nothing */ if (!S.trick) wordsFor(700); const e = $('sub'); e.textContent = '+' + num(S.got); e.classList.add('show', 'pop'); setTimeout(() => e.classList.remove('pop'), 180); }
 const glow = k => { if (stageObj && stageObj.neon) stageObj.neon.hit(k); };   // the club's neon answers what happens on the bull
@@ -513,14 +528,15 @@ function beastMove(kind) {
 const doBuck = () => beastMove('buck'), doJerk = d => beastMove(d < 0 ? 'left' : 'right');
 function answer(res, dir, hit) {
   const good = res === 'perfect' || res === 'good', B = S.B, o = settle(S, res); AIM.res = { good, t: performance.now() }; $('buckBtn').classList.remove('hot');
-  if (good) { if (dir) B.vs += dir * (res === 'perfect' ? 4.4 : 2.8); else B.vf -= res === 'perfect' ? 5.6 : 3.8; S.shake = Math.max(S.shake, res === 'perfect' ? .6 : .3); S.landed++; haptic(); sThud(res === 'perfect'); S.hype = Math.min(1.2, (S.hype || 0) + .3); sCheer(.14 + .06 * Math.min(6, S.bstreak)); glow('trick'); }
+  if (good) { if (dir) B.vs += dir * (res === 'perfect' ? 4.4 : 2.8); else B.vf -= res === 'perfect' ? 5.6 : 3.8; S.shake = Math.max(S.shake, res === 'perfect' ? .6 : .3); S.landed++; haptic(); sThud(res === 'perfect'); if (res === 'perfect') { room.land(E, 1); sRoom('clap', .24); } else { room.nod(E, .16); sRoom('clap', .10 + .015 * Math.min(6, S.bstreak), { from: .05 + Math.random() * .5, len: 1.2, over: .7 }); } glow('trick'); }
   if (o.gone) return throwRider();
   beastSay(o.dug ? 'HANGING ON' : good ? (o.big ? 'BIG HIT' : res === 'perfect' ? 'PERFECT' : 'GOOD') + (S.bstreak > 1 ? ' x' + S.bstreak : '') : { soon: 'TOO SOON', late: 'TOO LATE', wrong: 'WRONG MOVE' }[res], good && !o.dug, o.dug ? 1.1 : 0);
   if (good && S.bstreak >= 4) trickUnlock(1); }
+const BASK = .85, breather = () => S.trickTier > 2 ? BASK + .20 : .30, basking = () => { const l = (S.bask || 0) - S.t; return S.trick || S.over || l <= 0 ? 0 : Math.min(1, l / .34, (BASK - l) / .26); };   // after a crazy one there is a second to soak it up: an arm in the air, and no call until it is over
 function step(dt) {
-  settleShake(dt); if (S.over) return; S.t += dt;
-  if (S.trick) { S.trick.t += dt; if (S.trick.t >= S.trick.dur) { S.trick = null; S.fresh = true; if (mode === 'ride' && !S.move) S.nextMove = Math.max(S.nextMove, .30); } }   // straight back to it
-  const tE = window.__trickPose ? window.__trickPose.k : S.trick ? trickEnv(S.trick) : 0, tN = window.__trickPose ? window.__trickPose.n : S.trick ? S.trick.n : '';
+  settleShake(dt); crowdStepOn(dt); if (S.over) return; S.t += dt;
+  if (S.trick) { S.trick.t += dt; if (!S.trick.went && S.trick.t >= S.trick.peak) { S.trick.went = true; crowdGo(S.trick.lvl); } if (S.trick.t >= S.trick.dur) { if (mode === 'ride' && S.trick.lvl > 2) S.bask = S.t + BASK; S.trick = null; S.fresh = true; if (mode === 'ride' && !S.move) S.nextMove = Math.max(S.nextMove, breather()); } }   // straight back to it
+  const bE = basking(), tE = window.__trickPose ? window.__trickPose.k : S.trick ? trickEnv(S.trick) : bE, tN = window.__trickPose ? window.__trickPose.n : S.trick ? S.trick.n : bE ? 'bask' : '';
   const latched = (latchMove && S.move === latchMove) || performance.now() < latchUntil;
   if (latchMove && S.move !== latchMove) latchMove = null;
   if (!touchO && !latched) { tgt.x = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0); tgt.z = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); }
@@ -574,7 +590,7 @@ function step(dt) {
         if (m.p >= m.aT) { m.phase = 'done'; S.move = null; if (!m.free && !m.told) $('cue').className = mode === 'ride' ? 'ride' : '';
           if (m.free) trickBuck(); else if (!m.told) leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
           const comboP = Math.min(.4, Math.max(0, (S.t - rookie * 2 - 13) * .04));
-          if (S.trick) S.nextMove = .08; else if (m.free) S.nextMove = .30; else if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = EASE.gap(); } }
+          if (S.trick) S.nextMove = .08; else if (m.free) S.nextMove = breather(); else if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = EASE.gap(); } }
       }
     }
     // balance dot physics (lean only matters while the move hits)
@@ -601,7 +617,8 @@ function step(dt) {
   if (S.over) return;   // thrown: from this moment the fall moves the body, not the ride
   if (mech) { mech.pivot.rotation.set(-.1 + pitch * .7, S.yaw, roll * .6); mech.pivot.position.y = .58 + (S.hop || 0) * .4; mech.update(); }
   if (bull) {
-    const edge = Math.min(1, Math.max(0, (Math.hypot(S.px, S.pz) - 6.5) / 4)); S.heading += dt * (.5 * Math.sin(.5 * T) + .25) * (mode === 'bull' ? .6 : 1) * (1 - edge) + (S.spinV || 0) * dt;   // it wanders, less and less the nearer it is to the rail
+    S.easy = (S.easy || 0) + ((mode === 'ride' && (S.trick ? S.trick.lvl > 2 : bE > 0) ? 1 : 0) - (S.easy || 0)) * (1 - Math.exp(-dt * 4));   // under a crazy trick it runs straighter and turns later, so the camera is not dragged off the crowd halfway through
+    const edge = Math.min(1, Math.max(0, (Math.hypot(S.px, S.pz) - 6.5 - 4.5 * S.easy) / 4)); S.heading += dt * (.5 * Math.sin(.5 * T) + .25) * (1 - .8 * S.easy) * (mode === 'bull' ? .6 : 1) * (1 - edge) + (S.spinV || 0) * dt;   // it wanders, less and less the nearer it is to the rail
     const sp = (mode === 'bull' ? 2.6 - .45 * Math.min(4, Math.abs(S.spinV)) : 2.2 + 1.6 * I), r = Math.hypot(S.px, S.pz);
     const go = sp * (1 - .7 * Math.min(1, Math.max(0, (r - 11) / 4)) * Math.max(0, Math.cos(Math.atan2(S.px, S.pz) - S.heading)));   // heading for the rail it slows down to turn
     S.px += Math.sin(S.heading) * go * dt; S.pz += Math.cos(S.heading) * go * dt;
@@ -624,10 +641,10 @@ function step(dt) {
   { const want = Math.min(.20, Math.max(0, rider.root.rotation.x - .32) * .36); S.seat = (S.seat || 0) + (want - (S.seat || 0)) * (1 - Math.exp(-dt * (want > (S.seat || 0) ? 26 : 4.5))); }   // slides back at once, comes home no faster than the back straightens
   trickBody(tN, tE, window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0);
   rider.torso.rotation.y = .22 * Math.sin(2.6 * T) + roll * .45;
-  { const tr = S.trick, live = mode === 'ride' && (tr ? tr.t < tr.dur - .45 : S.q8 && S.t - S.qAt < 1.5); if (live) S.shot = SHOTS[tr ? tr.n : 'q8']; mount.getWorldPosition(camP); if (live) camP.lerp(sA.setFromMatrixPosition(rider.bones.chest.matrixWorld).setY(sA.y - .34), .85);   /* on a big moment the camera stays on the rider, even when the horse goes straight up */ if (live && S.shot.back) { const y = bull ? S.heading : S.yaw; camP.x -= Math.sin(y) * S.shot.back; camP.z -= Math.cos(y) * S.shot.back; } if (bull) { camP.x -= S.px; camP.z -= S.pz; } if (S.cc) S.cc.lerp(camP, 1 - Math.exp(-dt * (live ? 9 : 5))); else S.cc = camP.clone(); const on = !!(tr && tr.line && tr.t < (tr.len || 2) + TALK.from + .5); if (on !== !!S.sayOn) { S.sayOn = on; $('say').classList.toggle('show', on); } kisses(dt); S.air = Math.max(0, Math.min(1, (S.air || 0) + (live ? dt / .6 : -dt / .8))); }
-  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); const mv = S.move; rider.update(dt, scene, { show: window.__show, heat: Math.min(1, Math.max(mode === 'bull' ? S.B.act ? 1 : S.B.call ? .5 : 0 : mv ? (mv.phase === 'active' ? 1 : .55) : 0, Math.abs(pitch) * 1.5 + Math.abs(roll) * 1.6 - .12, risk * .9)), trick: tN && mode === 'ride' ? { n: tN, k: tE, move: MOVES[tN], c: moveBody.c, lean: TL, stay: MOVES[tN] ? moveBody.c.stay : 1 - ez(tE), eye: cam.position, u: window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0 } : null, mood: tN === 'kiss' || tN === 'kick' ? { smile: 1, grit: 0, yell: 0, brow: .4 } : tN === 'say' ? { smile: .45, grit: 0, yell: .78 * Math.max(0, Math.min(1, window.__talk ?? talking())), brow: .5 } : { smile: Math.max((1 - grit) * (.55 + .4 * (S.hype || 0)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
-  if (mode === 'ride' && S.t >= 8 && !S.q8) { S.q8 = true; S.qAt = S.t; S.hype = 1.2; glow('ride'); if (!S.trick) { shout('YEEHA!', 'QUALIFIED RIDE +' + num(PTS.eight)); document.body.classList.add('up'); } /* up top, so it never lands on the next call */ if (!S.trick) wordsFor(1600); }
-  if (mode === 'ride') { const gear = gearAt(S.t); if (gear > (S.gear || 1)) { S.gear = gear; S.hype = .9; const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); if (!S.trick && !document.body.classList.contains('shout')) { banner('', 'GEAR ' + gear + '. POINTS x' + gear); wordsFor(1100); } } }   // a trick's name is never wiped for it: the gear is up top as well
+  { const tr = S.trick, bask = !tr && S.t < (S.bask || 0), live = mode === 'ride' && (tr ? tr.t < tr.dur - (tr.lvl > 2 ? 0 : .45) : bask || S.q8 && S.t - S.qAt < 1.5); if (live && !bask) S.shot = SHOTS[tr ? tr.n : 'q8']; mount.getWorldPosition(camP); if (live) camP.lerp(sA.setFromMatrixPosition(rider.bones.chest.matrixWorld).setY(sA.y - .34), .85);   /* on a big moment the camera stays on the rider, even when the horse goes straight up */ if (live && S.shot.back) { const y = bull ? S.heading : S.yaw; camP.x -= Math.sin(y) * S.shot.back; camP.z -= Math.cos(y) * S.shot.back; } if (bull) { camP.x -= S.px; camP.z -= S.pz; } if (S.cc) S.cc.lerp(camP, 1 - Math.exp(-dt * (live ? 9 : 5))); else S.cc = camP.clone(); const on = !!(tr && tr.line && tr.t < (tr.len || 2) + TALK.from + .5); if (on !== !!S.sayOn) { S.sayOn = on; $('say').classList.toggle('show', on); } kisses(dt); S.air = Math.max(0, Math.min(1, (S.air || 0) + (live ? dt / .6 : -dt / .8))); }
+  { const hit = Math.min(1, Math.abs(pitch) * 1.3 + Math.abs(roll) * 1.4), risk = mode === 'ride' ? Math.hypot(S.bx || 0, S.bf || 0) : 1 - (S.herGrip ?? 1), grit = Math.min(1, Math.max(0, hit - .3) * 1.5 + Math.max(0, risk - .5) * 1.4); const mv = S.move; rider.update(dt, scene, { show: window.__show, heat: Math.min(1, Math.max(mode === 'bull' ? S.B.act ? 1 : S.B.call ? .5 : 0 : mv ? (mv.phase === 'active' ? 1 : .55) : 0, Math.abs(pitch) * 1.5 + Math.abs(roll) * 1.6 - .12, risk * .9)), trick: tN && mode === 'ride' ? { soak: !!(S.trick && S.trick.went && S.trick.lvl > 2 && S.trick.peak < S.trick.dur * .82), n: tN, k: tE, move: MOVES[tN], c: moveBody.c, lean: TL, stay: MOVES[tN] ? moveBody.c.stay : 1 - ez(tE), eye: cam.position, u: window.__trickPose ? (window.__trickPose.u || .5) : S.trick ? S.trick.t / S.trick.dur : 0 } : null, mood: tN === 'kiss' || tN === 'kick' ? { smile: 1, grit: 0, yell: 0, brow: .4 } : tN === 'say' ? { smile: .45, grit: 0, yell: .78 * Math.max(0, Math.min(1, window.__talk ?? talking())), brow: .5 } : { smile: Math.max((1 - grit) * (.55 + .4 * Math.min(1, E.join)), tE * .9), grit: grit * .85 * (1 - tE), yell: tE * .6, brow: .3 * (1 - grit) } }); }
+  if (mode === 'ride' && S.t >= 8 && !S.q8) { S.q8 = true; S.qAt = S.t; if (S.trick) room.nod(E, .2); else { room.land(E, 2); sRoom('cheer', .36); } glow('ride');   /* in the middle of a trick they are holding their breath: that one comes first */ if (!S.trick) { shout('YEEHA!', 'QUALIFIED RIDE +' + num(PTS.eight)); document.body.classList.add('up'); } /* up top, so it never lands on the next call */ if (!S.trick) wordsFor(1600); }
+  if (mode === 'ride') { const gear = gearAt(S.t); if (gear > (S.gear || 1)) { S.gear = gear; room.nod(E, .22); const tb = $('time'); tb.style.transition = 'transform .16s'; tb.style.transform = 'scale(1.32)'; setTimeout(() => { tb.style.transform = ''; }, 180); if (!S.trick && !document.body.classList.contains('shout')) { banner('', 'GEAR ' + gear + '. POINTS x' + gear); wordsFor(1100); } } }   // a trick's name is never wiped for it: the gear is up top as well
   S.ride = S.t; if (mode === 'ride') S.score = total(S);
   puffStep(dt); updHud();
 }
@@ -640,7 +657,7 @@ function gallop(trot, amp, T) { const pitch = S.pitch, roll = S.roll, tuck = (S.
   bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) * (.3 + .7 * amp) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
   bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) * (.3 + .7 * amp) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) * (.3 + .7 * amp) + roll * .4; bull.flex(T); }
 function throwRider() {
-  S.over = true; $('cue').className = 'ride gone'; $('buckBtn').classList.remove('hot', 'whip'); S.hype = 1.3; glow('fall'); sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
+  S.over = true; $('cue').className = 'ride gone'; $('buckBtn').classList.remove('hot', 'whip'); { const won = !S.bestThrow || S.ride < S.bestThrow ? 4 : 3; room.land(E, won); sRoom('roar', won > 3 ? .60 : .52); world.toss.go(won, cam); } glow('fall'); sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);   // the words land when the body does
   S.say = ['YEEHA!', say('THREW HIM IN ', 'THREW HER IN ') + S.ride.toFixed(1) + 's']; showOver(S.ride);
 }
@@ -674,7 +691,7 @@ function showOver(t) {
   setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1700);
 }
 function fall() {
-  S.over = true; S.fell = true; S.hype = 1.3; glow(S.t >= 8 ? 'ride' : 'fall'); sCheer(.5); sBite(); S.score = total(S); S.was0 = S.best; if (S.score > S.best) { S.best = S.score; store('yeeha.score', String(S.best)); } rookie = S.t < 8 ? Math.min(3, rookie + 1) : 0; $('cue').className = mode === 'ride' ? 'ride' : '';
+  S.over = true; S.fell = true; glow(S.t >= 8 ? 'ride' : 'fall'); sBite(); S.score = total(S); S.was0 = S.best; { const lvl = S.score > S.best && S.t >= 8 ? 3 : S.t >= 8 ? 2 : 1; room.fell(E, lvl); if (S.hush) { S.hush.gain.cancelScheduledValues(0); S.hush = null; } sRoom('ooh', .42, { rate: 1.12, to: .72, len: 1.7, over: .8 }); sRoom(['', 'clap', 'cheer', 'roar'][lvl], [0, .28, .36, .50][lvl], { wait: 1.2 }); }   /* they gasp, then they clap for the ride it was. A new best gets the roof off */ if (S.score > S.best) { S.best = S.score; store('yeeha.score', String(S.best)); } rookie = S.t < 8 ? Math.min(3, rookie + 1) : 0; $('cue').className = mode === 'ride' ? 'ride' : '';
   detachRider(0);
   S.say = [S.t >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.t >= 8 ? 'QUALIFIED. ' + S.t.toFixed(1) + 's' : '']; showOver(S.ride);
 }
@@ -697,7 +714,7 @@ function puffStep(dt) { hoofDust(dt);
     const sc = .5 + 2.1 * k; u.sp.scale.set(sc, sc * .7, 1); u.sp.material.opacity = .5 * (1 - k); }
 }
 function fallStep(dt) {
-  puffStep(dt); settleShake(dt); if (!S.body) return; if (world && world.dust) world.dust.clearOf(rider.bones.chest.getWorldPosition(TPt), Math.min(1, S.ft * 2.5)); S.ft += dt; const f = S.ft, d = Math.exp(-f * 1.1), ease = 1 - Math.exp(-dt * 6);
+  crowdStepOn(dt); puffStep(dt); settleShake(dt); if (!S.body) return; if (world && world.dust) world.dust.clearOf(rider.bones.chest.getWorldPosition(TPt), Math.min(1, S.ft * 2.5)); S.ft += dt; const f = S.ft, d = Math.exp(-f * 1.1), ease = 1 - Math.exp(-dt * 6);
   // the animal carries on without its rider: a couple more bucks, then it settles
   S.pitch += (.55 * Math.sin(f * 7.4) * d - S.pitch) * ease; S.roll += (.18 * Math.sin(f * 5.1) * d - S.roll) * ease; S.coil = 0; S.spinV = (S.spinV || 0) * Math.exp(-dt * 1.6);
   if (mech) { S.hop = (S.hop || 0) * Math.exp(-dt * 4); S.yaw += S.spinV * dt; mech.pivot.rotation.set(-.1 * d + S.pitch * .7, S.yaw, S.roll * .6); mech.pivot.position.y = .58 + S.hop * .4; mech.update(); }
@@ -727,11 +744,12 @@ function bestWords() { return mode === 'bull' ? (S.bestThrow ? 'BEST THROW ' + S
 // A hit is one soft thump of the camera that dies away in about a third of a second. It runs down by itself in every state of the game: riding, being the beast, falling.
 function settleShake(dt) { if (S.shake > (S.shook || 0) + .02) S.thump = 0; S.thump = (S.thump || 0) + dt; S.shake = Math.max(0, S.shake - dt * 2.4); S.shook = S.shake; }
 const thump = () => { const a = Math.min(1, S.shake), k = a * a, t = S.thump || 0; if (k < 1e-4) return; cam.position.y -= .075 * k * Math.sin(t * 27); cam.position.x += .035 * k * Math.sin(t * 19 + .6) * (S.t % 2 < 1 ? 1 : -1); };
+const open = (r, far) => Math.max(r, Math.min(far, r + 1.1 * ez(Math.min(1, S.fan || 0))));   // a crazy one has landed: the camera glides back so you can see the whole place losing it
 function camStep() {
   if (S.over && S.fc && S.fc.l) { cam.position.copy(S.fc.p); cam.lookAt(S.fc.l); thump(); return; }
   const near = ez(S.air || 0), sh = S.shot || SHOTS.q8, mixTo = (a, b) => a + (b - a) * near;   // a big moment: the camera leaves its spot and comes to the rider
-  if (stageName === 'club') { const a = camYaw() + (sh.pan || 0) * near, r = mixTo(5.4, W > H ? sh.r * 1.12 : sh.r); const cc = S.cc || camP, cx = cc.x * near, cz = cc.z * near; cam.position.set(Math.sin(a) * r + cx, mixTo(2.1, sh.y + (cc.y - SEAT) * .3), Math.cos(a) * r + cz); cam.lookAt(cx, mixTo(1.5, sh.at + (cc.y - SEAT) * .8), cz); }
-  else { const h0 = mode === 'bull' ? S.view : S.heading, h = h0 + near * sh.side, r = mixTo(5.6, sh.r + .5), f = 1.2 * (1 - near), up = .38, cc = S.cc || camP, cx = S.px + cc.x * near, cz = S.pz + cc.z * near; cam.position.set(cx - Math.sin(h) * r, mixTo(2.3, sh.y + up + (cc.y - SEAT - up) * .3), cz - Math.cos(h) * r); cam.lookAt(cx + Math.sin(h0) * f, mixTo(1.4, sh.at + up + (cc.y - SEAT - up) * .8), cz + Math.cos(h0) * f); }
+  if (stageName === 'club') { const a = camYaw() + (sh.pan || 0) * near, r = mixTo(5.4, open(W > H ? sh.r * 1.12 : sh.r, 5.6)); const cc = S.cc || camP, cx = cc.x * near, cz = cc.z * near; cam.position.set(Math.sin(a) * r + cx, mixTo(2.1, sh.y + (cc.y - SEAT) * .3), Math.cos(a) * r + cz); cam.lookAt(cx, mixTo(1.5, sh.at + (cc.y - SEAT) * .8), cz); }
+  else { const h0 = mode === 'bull' ? S.view : S.heading, hs = h0 + near * sh.side * (S.flip || 1), h = mode === 'bull' ? hs : hs + near * (sh.turn ? .35 : .85) * Math.sin(Math.atan2(-S.px, -33 - S.pz) - hs),   /* and it leans toward the stands, so there are people behind the trick */ r = mixTo(5.6, open(sh.r + .5, 6.2)), f = 1.2 * (1 - near), up = .38, cc = S.cc || camP, cx = S.px + cc.x * near, cz = S.pz + cc.z * near; cam.position.set(cx - Math.sin(h) * r, mixTo(2.3, sh.y + up + (cc.y - SEAT - up) * .3), cz - Math.cos(h) * r); cam.lookAt(cx + Math.sin(h0) * f, mixTo(1.4, sh.at + up + (cc.y - SEAT - up) * .8), cz + Math.cos(h0) * f); }
   thump();
 }
 // ---------- pace ----------
@@ -759,10 +777,9 @@ function frame(t) {
     post.comp.render();
   }
   if (!MANUAL && !q.get('nocrowd') && stageObj && stageObj.crowds) {
-    if (ui !== 'menu' && ui !== 'count') S.hype = Math.max(0, (S.hype || 0) - dt * .35);
-    const hv = Math.min(1, S.hype || 0);
+    if (ui === 'menu' || ui === 'count') room.step(E, dt, .04);
     if (stageObj.neon) { stageObj.neon.lay(W > H); stageObj.neon.tick(musicBeat(), dt, ui === 'play' ? S.gear : 0); }
-    WIND.value += dt; for (const h of stageObj.crowds) crowdStep(h, musicBeat(), hv);
+    WIND.value += dt; for (const h of stageObj.crowds) crowdStep(h, musicBeat(), E);
   }
   if (!MANUAL) drawTop(now, dt);
   if (!MANUAL && !document.hidden) { if (warming || starting || pumping || paused) pace.calm(20); else pace.tick(t); }
@@ -797,12 +814,12 @@ window.__pts = () => S.body.points; window.__fall = () => S.body && { t: +S.ft.t
 const sA2 = new THREE.Vector3(), pr0 = new THREE.Vector3(); window.__skin = () => { rider.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = { min: 9, part: '', deep: 0, n: 0, sum: [0, 0, 0] }; rider.root.traverse(m => { if (!m.isSkinnedMesh || m.userData.shadowOnly || m.name === 'beard' || m.name === 'hat' || m.name === 'hatband') return; m.skeleton.update(); const st = m.name === 'face' || m.name === 'jacket' ? 5 : 3; for (let i = 0; i < m.geometry.attributes.position.count; i += st) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); let h = v.y - ground(v.x, v.z); if (h < 0) { pr0.copy(v); solid(pr0, 0, sA2); h = -pr0.distanceTo(v); } o.n++; o.sum[0] += v.x; o.sum[1] += v.y; o.sum[2] += v.z; if (h < -.02) o.deep++; if (h < o.min) { o.min = h; o.part = m.name; } } }); o.min = +o.min.toFixed(3); o.sum = o.sum.map(x => +(x / o.n).toFixed(4)); return o; };
 window.__leftovers = () => { const o = []; const seen = (o, f) => { if (o.name === 'waiting') return; f(o); for (const c of o.children) seen(c, f); }; for (const k in riders) if (k !== who && !(riders[k].root.parent && riders[k].root.parent.name === 'waiting')) riders[k].root.traverse(x => { let p = x; while (p.parent) p = p.parent; if (x.isMesh && p === scene && p !== riders[k].root) o.push(k + ':' + x.name); }); scene.traverse(x => { if (x.isMesh && x.name === 'locks') { let p = x; while (p && p !== rider.root) p = p.parent; if (!p) o.push('loose hair'); } }); let n = 0; seen(scene, x => { if (x.isMesh) n++; }); return { who, stage: stageName, look, arm: ui === 'menu' ? +(Math.abs(rider.armHat.rotation.x) + Math.abs(rider.armHat.rotation.z) + Math.abs(rider.torso.rotation.y) + Math.abs(rider.root.rotation.x) + Math.abs(rider.root.rotation.z)).toFixed(3) : 0, left: o, meshes: n, hair: !!scene.getObjectByName('locks') }; };   // for tools/test/swap.mjs
 window.__pitch = () => S.pitch;
-window.__fx = { renderer, get scene() { return scene; }, get post() { return post; }, get world() { return world; }, get rider() { return rider; }, THREE };
+window.__fx = { renderer, get scene() { return scene; }, get post() { return post; }, get world() { return world; }, get rider() { return rider; }, get cam() { return cam; }, THREE };
 window.__mode = (m) => { mode = m; buildWorld(); setUi('play'); };
 window.__switch = (st) => { stageName = st; buildWorld(); setUi('play'); };
 window.__ui = () => ui;
 window.__cam = (a, b, f) => { cam.fov = f; cam.updateProjectionMatrix(); cam.position.set(...a); cam.lookAt(...b); post.comp.render(); };
-window.__crowd = (b, h) => stageObj.crowds.forEach(c => crowdStep(c, b, h));
+window.__crowd = (b, h) => stageObj.crowds.forEach(c => crowdStep(c, b, h && h.join !== undefined ? h : E)); window.__room = () => ({ ...E, fan: S.fan, paper: world.toss.mesh.map(m => m.visible) }); window.__toss = () => world.toss; window.__peak = n => { const t = [...RIDE_TRICKS.slice(1).flat(), SPECIAL[who]].find(x => x[0] === n); return (S.trick && S.trick.n === n ? S.trick.dur : t[2]) * peakOf(n); }; window.__look = () => { camStep(); cam.updateMatrixWorld(); }; window.__force = (tier, n) => { if (tier < 4) deal(who, tier, n); S.earned = tier; S.trickReady = true; S.trick = null; doTrick(); }; window.__crowdGo = l => crowdGo(l); window.__crowdUp = (l, t) => crowdUp(l, t);
 window.__pose = (st, n = 40) => { for (let i = 0; i < n; i++) rider.update(1 / 60, scene, st); };   // test shots: hold a trick or a fall
 window.__view = (v, m) => { // test shots: put the camera on the rider
   if (m) { for (let i = 0; i < 40; i++) rider.update(1 / 60, scene, { mood: m }); }

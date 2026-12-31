@@ -1,0 +1,27 @@
+// What the crowd throws when a crazy trick lands: hats, and handfuls of cut paper. Every piece is worked out on the graphics chip from the moment it left the hand,
+// so the whole lot is two draws, no work for the processor, and nothing at all when nothing is in the air. Nothing ever comes between you and the rider's face.
+import * as THREE from 'three';
+import { LITE } from './data.js';
+const VS = `uniform float uT, uHat; uniform vec3 uFace, uKey, uKeyDir, uAmb; attribute vec4 iP, iV, iX; attribute vec3 iC; varying vec3 vC;
+vec3 turn(vec3 p, vec3 a, float g) { return mix(a * dot(a, p), p, cos(g)) + cross(a, p) * sin(g); }
+void main() { float t = max(uT - iP.w, 0.), s = iX.w * step(iP.w, uT); vec3 c, ax = normalize(vec3(sin(iX.x * 7.), .35 + .3 * cos(iX.x * 3.), cos(iX.x * 5.))); float g;
+  if (uHat > .5) { c = iP.xyz + iV.xyz * t - vec3(0., 4.9 * t * t, 0.); s *= smoothstep(iP.y - 1.0, iP.y - .4, c.y); g = iV.w * t + iX.x; }   // up, over, and back down among them
+  else { float e = (1. - exp(-1.9 * t)) / 1.9; c = iP.xyz + iV.xyz * e - vec3(0., iX.y * (t - e), 0.) + vec3(sin(t * 1.7 + iX.x) , 0., cos(t * 1.4 + iX.x * 2.)) * iX.z * min(t, 1.); s *= smoothstep(.02, .30, c.y) * smoothstep(0., .12, t); g = iV.w * t + iX.x; }   // shot up, stopped by the air, then it drifts down
+  vec4 v = viewMatrix * vec4(c, 1.), h = viewMatrix * vec4(uFace, 1.); float lim = .30 / -h.z, d = length(v.xy / -v.z - h.xy / -h.z); if (v.z > h.z - .1) s *= smoothstep(lim, lim * 1.7, d); s *= smoothstep(.9, 1.6, -v.z);
+  vec3 n = turn(normal, ax, g); float k = dot(n, uKeyDir); k = uHat > .5 ? max(k, 0.) : abs(k); vC = iC * (uAmb + uKey * k); gl_Position = projectionMatrix * viewMatrix * vec4(c + turn(position, ax, g) * s, 1.); }`;
+const FS = 'varying vec3 vC;\nvoid main() { gl_FragColor = vec4(vC, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+export function buildToss(scene, crowds, hat, o) {   // o: paper and hat colours, key light and how far the paper has to carry
+  const NP = LITE ? 420 : 640, NH = LITE ? 30 : 48, rnd = Math.random, U = { uFace: { value: new THREE.Vector3(0, -99, 0) }, uKey: { value: new THREE.Color(o.key).multiplyScalar(o.keyI) }, uKeyDir: { value: o.dir.clone().normalize() }, uAmb: { value: new THREE.Color(o.amb) } };
+  const make = (src, n, isHat) => { const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); const at = {}; for (const [k, s] of [['iP', 4], ['iV', 4], ['iX', 4], ['iC', 3]]) { at[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); at[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at[k]); } g.instanceCount = 0;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: VS, fragmentShader: FS, uniforms: { ...U, uT: { value: 0 }, uHat: { value: isHat ? 1 : 0 } } })); m.frustumCulled = false; m.visible = false; scene.add(m); return { m, g, at, n, t: 99, life: 0 }; };
+  const card = new THREE.PlaneGeometry(1, 1.5, 1, 2); { const p = card.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -.22 * (p.getY(i) / .75) ** 2); card.computeVertexNormals(); }   // a strip of paper is never quite flat
+  const P = make(card, NP, false), H = make(hat, NH, true), c = new THREE.Color(), spots = crowds.flatMap(x => x.spots), dir = new THREE.Vector3();
+  const seen = cam => { cam.getWorldDirection(dir); const a = Math.atan2(dir.x, dir.z), L = spots.filter(s => { let d = Math.atan2(s.x - cam.position.x, s.z - cam.position.z) - a; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); return d < o.wide && Math.hypot(s.x - cam.position.x, s.z - cam.position.z) > 3; }); return L.length > 5 ? L : spots; };   // thrown by the people you can see
+  return { mesh: [P.m, H.m], face: U.uFace.value,
+    go(lvl, cam) { const L = seen(cam), big = lvl > 3, pick = () => L[(rnd() * L.length) | 0];
+      { const n = P.g.instanceCount = Math.round(NP * (big ? 1 : .6)); for (let i = 0; i < n; i++) { const s = pick(), late = big && i % 3 === 2 ? 2.1 + rnd() * .5 : rnd() * .45, inn = o.inn * (.3 + rnd()), d = Math.hypot(s.x, s.z) || 1; P.at.iP.setXYZW(i, s.x + (rnd() - .5) * .5, s.y + 1.75, s.z + (rnd() - .5) * .5, late); P.at.iV.setXYZW(i, -s.x / d * inn + (rnd() - .5) * o.up * .35, o.up * (.55 + .6 * rnd()), -s.z / d * inn + (rnd() - .5) * o.up * .35, (rnd() < .5 ? -1 : 1) * (1.6 + 2.2 * rnd())); P.at.iX.setXYZW(i, rnd() * 6.28, o.fall * (.75 + .5 * rnd()), .10 + .16 * rnd(), o.size * (.7 + .6 * rnd())); c.set(o.paper[(rnd() * o.paper.length) | 0]).toArray(P.at.iC.array, i * 3); } P.life = big ? 8.5 : 6; }
+      { const n = H.g.instanceCount = Math.round(NH * (big ? 1 : .6)); for (let i = 0; i < n; i++) { const s = pick(), late = big && i % 3 === 2 ? 2.0 + rnd() * .6 : .05 + rnd() * .40; H.at.iP.setXYZW(i, s.x, s.y + 1.9, s.z, late); H.at.iV.setXYZW(i, (rnd() - .5) * 1.2, 4.2 + 2.2 * rnd(), (rnd() - .5) * 1.2, (rnd() < .5 ? -1 : 1) * (2 + 2.4 * rnd())); H.at.iX.setXYZW(i, rnd() * 6.28, 0, 0, 1); c.set(o.hats[(rnd() * o.hats.length) | 0]).toArray(H.at.iC.array, i * 3); } H.life = big ? 4.4 : 2.2; }
+      for (const x of [P, H]) { for (const k in x.at) x.at[k].needsUpdate = true; x.t = 0; x.m.material.uniforms.uT.value = 0; x.m.visible = true; } },
+    step(dt) { for (const x of [P, H]) if (x.m.visible) { x.t += dt; x.m.material.uniforms.uT.value = x.t; if (x.t > x.life) x.m.visible = false; } },
+    clear() { P.m.visible = H.m.visible = false; } };
+}
