@@ -712,7 +712,7 @@ function fallStep(dt) {
   const c = S.body.center(sA), port = W < H, D = port ? 4.7 : 4.3; c.y = Math.max(.25, Math.min(c.y, 2)); if (!S.fc.l) S.fc.l = new THREE.Vector3(stageName === 'club' ? 0 : S.px, 1.4, stageName === 'club' ? 0 : S.pz);
   const an = stageName === 'club' ? S.fca - S.fside * .25 : S.fh + Math.PI, goal = sB.set(c.x + Math.sin(an) * D, port ? 2.35 : 2.0, c.z + Math.cos(an) * D), k = Math.min(1, dt * (1.2 + 2.6 * Math.min(1, f * 1.6)));
   if (stageName === 'club') { const q = Math.hypot(goal.x, goal.z); if (q > 5.5) { goal.x *= 5.5 / q; goal.z *= 5.5 / q; } }
-  S.fc.p.lerp(goal, k); sC.set(c.x, c.y * .55 - (port ? .42 : .05), c.z); if (!port) { const s = D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .30; sC.x += Math.cos(an) * s; sC.z -= Math.sin(an) * s; }   // sideways, the card sits on the right, so the rider goes left
+  S.fc.p.lerp(goal, k); sC.set(c.x, g < 0 ? c.y : c.y * .55 - (port ? .42 : .05), c.z);   /* in the air it looks straight at the body, so the head stays in the picture. It drops to make room for the card once they are down */ if (!port) { const s = D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .30; sC.x += Math.cos(an) * s; sC.z -= Math.sin(an) * s; }   // sideways, the card sits on the right, so the rider goes left
   S.fc.l.lerp(sC, Math.min(1, dt * 5));
 }
 function updHud() {
