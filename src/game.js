@@ -148,7 +148,7 @@ function buildWorld() {
   setRim(look, stageName, stageObj.sunDir);
   setCam(); if (w.mech) w.mech.update(); if (!w.env) lightWorld(w);
   if (fresh) { post.use(scene, w.Lp); post.focus(!LITE && stageName !== 'rodeo'); if (post.bokeh.uniforms) post.bokeh.uniforms.focus.value = stageName === 'rodeo' ? (L.focus || 6) : 5.4; }
-  S = newState();
+  S = newState(); room.rest(E);
   syncSegs();
   $('barLbl').style.display = $('dizLbl').style.display = mode === 'bull' && ui === 'play' ? 'block' : 'none';
   $('buckBtn').style.display = mode === 'bull' && ui === 'play' ? 'flex' : 'none'; $('cue').className = '';
@@ -278,19 +278,25 @@ function sSig() { if (!AC) return; const t0 = AC.currentTime; [587, 740, 880, 11
 function sCheer(amt) { if (!AC || !crowdG) return; const t0 = AC.currentTime;   // the hum of the place, louder for a moment
   crowdG.gain.cancelScheduledValues(t0); crowdG.gain.setValueAtTime(crowdG.gain.value, t0);
   crowdG.gain.linearRampToValueAtTime(.028 + .16 * (amt || .6), t0 + .25); crowdG.gain.linearRampToValueAtTime(.028, t0 + 1.6); }
-// ---- the crowd's voice: real people (tools/crowd/mix.py). ooh, clap, cheer, roar
-let voices = null; const VO = {};
+// ---- the crowd's voice: real people (tools/crowd/mix.py). ohh, clap, cheer, roar
+let voices = null, loud = []; const SAID = window.__said = []; const VO = {};
+function hushRoom() { if (!AC) return; const t = AC.currentTime; const cut = (p, to, tc) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(0); p.setValueAtTime(v, t); } p.setTargetAtTime(to, t, tc); }; for (const [g, b] of loud) { cut(g.gain, 0, .035); try { b.stop(t + .3); } catch (x) {} } loud = []; if (crowdG) { cut(crowdG.gain, .012, .05); crowdG.gain.setTargetAtTime(.028, t + 4, 1); } }   // every cheer and every clap stops dead
 function loadRoom() { if (voices || !AC) return; voices = pack('crowd', false).then(async p => { for (const k in p.meta) { const [at, n] = p.meta[k]; VO[k] = await AC.decodeAudioData(p.bin.slice(p.at + at, p.at + at + n)); } }).catch(() => { voices = null; }); }
-function sRoom(k, vol, { rate = 1, to = rate, wait = 0, from = 0, len = 0, over = .4 } = {}) { if (!AC) return null; if (!VO[k]) { sCheer(vol * 1.6); return null; }
+function sRoom(k, vol, { rate = 1, to = rate, wait = 0, from = 0, len = 0, over = .4, build = 0 } = {}) { SAID.push([k, S ? +S.t.toFixed(2) : 0, !!(S && S.over)]); if (SAID.length > 60) SAID.shift(); if (!AC) return null; if (!VO[k]) { if (k !== 'ohh') sCheer(vol * 1.6); return null; }
   vol *= .5;   // over the song when it lands, by about as much as a real house is over the speakers, and never on top of it for long
-  const t = AC.currentTime + wait, b = AC.createBufferSource(), g = AC.createGain(), n = len || (VO[k].duration - from) / Math.min(rate, to); b.buffer = VO[k]; b.playbackRate.setValueAtTime(rate, t); if (to !== rate) b.playbackRate.linearRampToValueAtTime(to, t + n); g.gain.setValueAtTime(from ? 0 : vol, t); if (from) g.gain.linearRampToValueAtTime(vol, t + .09); if (len) { g.gain.setValueAtTime(vol, t + Math.max(.1, n - over)); g.gain.linearRampToValueAtTime(0, t + n); } b.connect(g); g.connect(master); b.start(t, from); b.stop(t + n + .05); return g; }
-// ---- what a trick does to the crowd. While the rider is in the air they hold their breath; when it lands they let go. How much is set by the trick's level (event.js)
+  const t = AC.currentTime + wait, b = AC.createBufferSource(), g = AC.createGain(), n = len || (VO[k].duration - from) / Math.min(rate, to); b.buffer = VO[k]; b.playbackRate.setValueAtTime(rate, t); if (to !== rate) b.playbackRate.linearRampToValueAtTime(to, t + n); g.gain.setValueAtTime(from ? 0 : build ? vol * .3 : vol, t); if (from) g.gain.linearRampToValueAtTime(vol, t + .09); if (build) g.gain.linearRampToValueAtTime(vol, t + build); if (len) { g.gain.setValueAtTime(vol, t + Math.max(.1, n - over)); g.gain.linearRampToValueAtTime(0, t + n); } b.connect(g); g.connect(master); b.start(t, from); b.stop(t + n + .05); const own = [g, b]; loud.push(own); b.onended = () => { loud = loud.filter(x => x !== own); }; return g; }
+// ---- what a trick does to the crowd. While the rider is in the air they cheer a little, more and more; when it lands they let go. How much is set by the trick's level (event.js)
 const E = newRoom(), PEAK = { kiss: .50, kick: .46, say: .84, handstand: .84, flair: .86, spin: .90, scissor: .80, nohands: .55, hatfan: .55, layback: .55, rear: .45 };
 const peakOf = n => MOVES[n] ? MOVES[n].land ? MOVES[n].land[MOVES[n].land.length - 1] : MOVES[n].tier < 2 ? .55 : .84 : PEAK[n] || .8;   // the moment everybody has been waiting for: the landing, or the best of the pose
-function crowdUp(lvl, at) { room.up(E, lvl, at); const g = sRoom('ooh', [0, .10, .19, .34, .36][lvl], { rate: .92, to: 1.16, len: at + .12, over: .14 }); if (g) S.hush = g; }
+function crowdUp(lvl, at) { room.up(E, lvl, at); const v = [0, .083, .10, .17, .20][lvl], k = lvl < 2 ? 'clap' : 'cheer', first = Math.min(at + .16, 2.5); sRoom(k, v, { rate: .97, len: first, over: first > at ? .14 : .7, build: Math.min(at, 1.7) }); if (at > 2.34) sRoom(k, v, { rate: 1.03, wait: 1.8, from: .12, len: at - 1.64, over: .14 }); }   // a second lot comes in under a long one, so it never runs dry
 function crowdGo(lvl) { room.land(E, lvl); if (lvl < 2) sRoom('clap', .30); else if (lvl < 3) sRoom('cheer', .36); else { sRoom('roar', lvl > 3 ? .62 : .54); sRoom('cheer', .24, { rate: .95, wait: 1.9 }); if (lvl > 3) sRoom('roar', .46, { rate: .95, wait: 2.6 }); camStep(); world.toss.go(lvl, cam); haptic(); }
   glow(lvl > 2 ? 'ride' : 'trick'); }
-function crowdStepOn(dt) { room.step(E, dt, S.over ? 0 : Math.min(.24, .045 * (S.tricks || 0))); if (world) { world.toss.step(dt); if (rider) { world.toss.face.setFromMatrixPosition(rider.bones.head.matrixWorld); world.toss.face.y += .07; } } S.fan = (S.fan || 0) + (((S.trick ? S.trick.went && S.trick.lvl > 2 && mode === 'ride' && !S.over : S.t < (S.bask || 0) && !S.over) ? 1 : 0) - (S.fan || 0)) * (1 - Math.exp(-dt * 1.9)); }
+const crowdFell = () => { room.fell(E); hushRoom(); sRoom('ohh', .66); };   // like in a movie: they are cheering somebody on, it goes wrong, and it all drops into "ohhhh". Nothing else, then or after
+// Barely hanging on: they cheer the rider on. So when somebody does come off, there is a "yeah" for the "ohhhh" to cut off
+function cheerOn(dt) { S.urge = Math.max(0, (S.urge || 0) - dt); S.brink = Math.max(0, (S.brink || 0) - dt); if (S.trick || S.over) return; const ride = mode === 'ride', r = ride ? Math.hypot(S.bx, S.bf) : 1 - (S.herGrip ?? 1);
+  if (r > (ride ? .28 : .55) && !S.urge) { S.urge = ride ? 3.2 : 4.5; room.nod(E, .26); sRoom('cheer', .18, { len: 2.3, build: .3, over: .7, rate: 1.02 }); sRoom('cheer', .18, { len: 2.2, wait: 1.6, from: .15, over: 1.1, rate: .97 }); }   // in trouble: "come on!"
+  if (r > (ride ? .60 : .85) && !S.brink) { S.brink = 1.6; room.nod(E, .12); sRoom('cheer', .24, { len: 1.6, from: .1, over: .9, rate: 1.07 }); } }   // on the very edge: louder
+function crowdStepOn(dt) { cheerOn(dt);  room.step(E, dt, S.over ? 0 : Math.min(.24, .045 * (S.tricks || 0))); if (world) { world.toss.step(dt); if (rider) { world.toss.face.setFromMatrixPosition(rider.bones.head.matrixWorld); world.toss.face.y += .07; } } S.fan = (S.fan || 0) + (((S.trick ? S.trick.went && S.trick.lvl > 2 && mode === 'ride' && !S.over : S.t < (S.bask || 0) && !S.over) ? 1 : 0) - (S.fan || 0)) * (1 - Math.exp(-dt * 1.9)); }
 // ---------- input ----------
 const lean = { x: 0, z: 0 }, tgt = { x: 0, z: 0 }, keys = {};
 addEventListener('keydown', e => { initAudio(); const held = keys[e.key]; keys[e.key] = 1; if (mode === 'bull' && !held && !e.repeat) { if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') doBuck(); if (e.key === 'ArrowLeft' || e.key === 'a') doJerk(-1); if (e.key === 'ArrowRight' || e.key === 'd') doJerk(1); } if ((e.key === ' ' || e.key === 't') && ui === 'play' && mode === 'ride') doTrick(); });
@@ -657,7 +663,7 @@ function gallop(trot, amp, T) { const pitch = S.pitch, roll = S.roll, tuck = (S.
   bull.tail.rotation.x = .35 + .42 * Math.sin(4.3 * T) * (.3 + .7 * amp) + (S.hop || 0) * .5; bull.tail.rotation.z = .3 * Math.sin(5.1 * T) + (S.spinV || 0) * .1;
   bull.head.rotation.x = -pitch * .62 + .18 * Math.sin(2 * T) * (.3 + .7 * amp) - (S.coil || 0) * .5; bull.head.rotation.z = .13 * Math.sin(3.1 * T) * (.3 + .7 * amp) + roll * .4; bull.flex(T); }
 function throwRider() {
-  S.over = true; $('cue').className = 'ride gone'; $('buckBtn').classList.remove('hot', 'whip'); { const won = !S.bestThrow || S.ride < S.bestThrow ? 4 : 3; room.land(E, won); sRoom('roar', won > 3 ? .60 : .52); world.toss.go(won, cam); } glow('fall'); sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
+  S.over = true; $('cue').className = 'ride gone'; $('buckBtn').classList.remove('hot', 'whip'); crowdFell(); glow('fall'); sSting(); sBite(); S.bestThrow = S.bestThrow ? Math.min(S.bestThrow, S.ride) : S.ride;
   detachRider(14.5);   // the words land when the body does
   S.say = ['YEEHA!', say('THREW HIM IN ', 'THREW HER IN ') + S.ride.toFixed(1) + 's']; showOver(S.ride);
 }
@@ -691,7 +697,7 @@ function showOver(t) {
   setTimeout(() => { if (S.over && (ui === 'play' || ui === 'over')) setUi('over'); }, 1700);
 }
 function fall() {
-  S.over = true; S.fell = true; glow(S.t >= 8 ? 'ride' : 'fall'); sBite(); S.score = total(S); S.was0 = S.best; { const lvl = S.score > S.best && S.t >= 8 ? 3 : S.t >= 8 ? 2 : 1; room.fell(E, lvl); if (S.hush) { S.hush.gain.cancelScheduledValues(0); S.hush = null; } sRoom('ooh', .42, { rate: 1.12, to: .72, len: 1.7, over: .8 }); sRoom(['', 'clap', 'cheer', 'roar'][lvl], [0, .28, .36, .50][lvl], { wait: 1.2 }); }   /* they gasp, then they clap for the ride it was. A new best gets the roof off */ if (S.score > S.best) { S.best = S.score; store('yeeha.score', String(S.best)); } rookie = S.t < 8 ? Math.min(3, rookie + 1) : 0; $('cue').className = mode === 'ride' ? 'ride' : '';
+  S.over = true; S.fell = true; glow(S.t >= 8 ? 'ride' : 'fall'); sBite(); S.score = total(S); S.was0 = S.best; crowdFell(); if (S.score > S.best) { S.best = S.score; store('yeeha.score', String(S.best)); } rookie = S.t < 8 ? Math.min(3, rookie + 1) : 0; $('cue').className = mode === 'ride' ? 'ride' : '';
   detachRider(0);
   S.say = [S.t >= 8 ? 'YEEHA!' : 'BUCKED OFF', S.t >= 8 ? 'QUALIFIED. ' + S.t.toFixed(1) + 's' : '']; showOver(S.ride);
 }
