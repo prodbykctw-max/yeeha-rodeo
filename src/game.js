@@ -55,7 +55,7 @@ addEventListener('resize', () => { if (STEPS[menuStep - 1] === 'who') nameTag(wh
 // ---------- world ----------
 let scene, cam, post, bull, mech, rider, mount, rng, L, stageObj;
 let S; // sim state
-function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, B: newBeast(), view: 0, over: false, fell: false, best: S ? S.best : +store('yeeha.score') || 0, pts: 0, score: 0, shown: 0, hudAt: -1, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, turn: 0, side: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: .8, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, coil: 0, earned: 0, style: 0, sig: false, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, calls: 0, was: [], praise: 0, missed: 0, landed: 0, trickReady: false, trick: null, tricks: 0, shaky: false, lastTrick: '' }; }
+function newState() { return { t: 0, ride: 0, grip: 1, herGrip: 1, B: newBeast(), view: 0, over: false, fell: false, best: S ? S.best : +store('yeeha.score') || 0, pts: 0, score: 0, shown: 0, hudAt: -1, bestThrow: S ? S.bestThrow : 0, I: 0, pitch: 0, roll: 0, yaw: 0, pv: 0, rv: 0, heading: 0, turn: 0, side: 0, px: 0, pz: 0, fallV: null, shake: 0, puffT: -1, puffs: [], move: null, nextMove: .35, bx: 0, bf: 0, bvx: 0, bvf: 0, spinV: 0, gear: 1, chainNext: false, coil: 0, earned: 0, style: 0, sig: false, trickTier: 0, sp: 0, sr: 0, sh: 0, vlx: 0, vlz: 0, streak: 0, bstreak: 0, calls: 0, was: [], praise: 0, missed: 0, landed: 0, trickReady: false, trick: null, tricks: 0, shaky: false, lastTrick: '' }; }
 // ---------- worlds ----------
 // Each stage and look is built once and kept, and so is each rider. Picking one only moves things that are already there.
 const worlds = new Map(), KEEP = 4, riders = {};
@@ -458,7 +458,7 @@ const RIDE_TRICKS = [null, [['nohands', 'NO HANDS!', 2.1], ['hatfan', 'HAT FAN!'
   [['spin', 'AROUND THE WORLD!', 2.4], ['scissor', 'SCISSOR KICK!', 2.3]], [['handstand', 'HANDSTAND!', 3.1], ['flair', 'FLAIR!', 3.1]]];
 for (const n in MOVES) RIDE_TRICKS[MOVES[n].tier].push([n, MOVES[n].name, MOVES[n].dur]);   // the rest of the big and the crazy ones: moves.js
 // Everybody has one signature move, once a ride, and it has to be earned: a few tricks first, then a clean run. A trick is worth 1, a big one 2, a crazy one 3.
-const SIG = { tricks: 2, style: 4, run: 3, name: { laya: ['BLOW', 'A KISS'], chad: ['KICK', 'BACK'], theda: ['ON AIR'] } };
+const SIG = { tricks: 2, style: 5, run: 3, name: { laya: ['BLOW', 'A KISS'], chad: ['KICK', 'BACK'], theda: ['ON AIR'] } };
 const SPECIAL = { laya: ['kiss', 'BLOW A KISS!', 3.7], chad: ['kick', 'KICKED BACK!', 3.8], theda: ['say', 'ON AIR!', 3.4] };
 // LaTheda's: she goes on air. Her words, from her LTNB News feed in the LUber app
 const LINES = [["I'm here for LAYA.|Are YOU here for LAYA?", 2.05], ["Hello! I am|LaTheda Nana-Booboo,|and I am here LIVE!", 3.85]]; let lineN = 0, airs = 0;   // she says one the first time, then only every third time: it stays special
@@ -475,15 +475,16 @@ const sigSign = () => ({ sig: say('HIS SIGNATURE', 'HER SIGNATURE'), lines: SIG.
 function trickCue(on) { const tb = $('trickBtn'), tier = S.earned || 0; tb.innerHTML = tier > 3 ? 'SIGNATURE' : TIER_BTN[tier] || 'TRICK'; tb.className = on && mode === 'ride' ? 'disp show t' + tier : 'disp'; placeTrick(); $('buckBtn').classList.toggle('whip', !!(on && mode === 'bull')); put('buckBtn', on && mode === 'bull' ? 'TRICK' : 'BUCK'); }
 function placeTrick() { const tb = $('trickBtn'); if (!tb.classList.contains('show')) return over.offer(null); if (tb.classList.contains('t4')) return over.offer({ ...sigSign(), x: tb.offsetLeft + tb.offsetWidth / 2, y: tb.offsetTop + tb.offsetHeight / 2 }); const w = tb.offsetWidth, h = tb.offsetHeight, [bg, fg] = { t2: ['#ff9a3d', '#2a0714'], t3: ['#ff5f7e', '#fff6e8'] }[tb.className.match(/t\d/)[0]] || ['#ffb937', '#2a0714']; over.offer({ lines: tb.innerHTML.split('<br>'), w, h, x: tb.offsetLeft + w / 2, y: tb.offsetTop + h / 2, bg, fg }); }   // the button's face is drawn in the picture, right where the real one sits
 function trickUnlock(tier) { tier = tier || 1; if (S.over || (S.trickReady && (S.earned || 0) >= tier)) return; S.trickReady = true; S.earned = Math.max(S.earned || 0, tier); trickCue(true); sThud(false); haptic(); if (tier > 3) { shout('SIGNATURE!', ''); document.body.classList.add('up'); wordsFor(1700); sSig(); glow('ride'); } }   // a signature move gets the whole room's attention
-// How hard it is. The start is slow to surprise you and quick to reward you: a long clear warning, a short wait between moves, a small shove if you miss.
+// How hard it is. The first call comes at once and the calls keep coming: a clear warning, hardly any wait between moves, a small shove if you miss. What is easy at the start is the shove, not the speed.
 // Then the warning shortens and the shove grows. rookie: every fall before eight seconds gives a bit more of the easy part next time.
 let rookie = 0, rides = 0; const WIND_SLOW = .62;   // the animal gathers itself a little slower than it throws. Lower than this it reads as slow motion
 function ramp(a, b, t0, t1) { const x = Math.min(1, Math.max(0, (S.t - rookie * 2 - t0) / (t1 - t0))); return a + (b - a) * x * x * (3 - 2 * x); }
-const EASE = { warn: () => ramp(1.28, .66, 3, 24), gap: () => ramp(.58, .38, 4, 24), kick: () => ramp(.72, 2.0, 7, 30) * (S.missed ? S.missed > 1 ? 2.2 : S.landed ? 1.55 : 2.05 : 1) };   // seconds, seconds, how hard it throws. One miss is a stumble. Miss again right after and it gets serious
+const THROW = .42, SNAP = 2;   // seconds one buck takes, and how much quicker the warning runs out once you have swiped the right way: the quicker you are, the quicker the next one comes
+const EASE = { warn: () => ramp(.92, .58, 2, 20), gap: () => ramp(.18, .13, 2, 20), kick: () => ramp(.56, 2.3, 8, 32) * (S.missed ? S.missed > 1 ? S.landed || S.missed < 3 ? 2.2 : 4 : S.landed ? 1.55 : 2.05 : 1) };   // seconds, seconds, how hard it throws. One miss is a stumble. Miss again right after and it gets serious. Nobody stays on by doing nothing
 function sTick(i) { sBurst(.05, [1000, 1350, 1900][i], [.34, .40, .52][i], 'bandpass'); }   // knock, knock, now
 const PRAISE = ['NICE', 'CLEAN', 'SMOOTH', 'YES', 'EASY', 'THAT WAY']; let praised = -1;
 function leanResult(good) {   // a good lean grows the streak; the streak earns bigger tricks; a miss only resets the streak
-  AIM.res = { good, t: performance.now() }; if (good) { let i; do i = (Math.random() * PRAISE.length) | 0; while (i === praised); praised = i; $('cueT').textContent = PRAISE[i] + (S.streak ? ' x' + (S.streak + 1) : ''); haptic(); room.nod(E, .13); sRoom('clap', .07 + .012 * Math.min(8, S.streak), { from: .05 + Math.random() * .5, len: 1.1, over: .7, rate: .95 + Math.random() * .1 }); glow('trick'); } else $('cueT').textContent = 'HOLD ON'; $('cue').className = 'show ride word ' + (good ? 'good' : 'bad'); S.praise = .55;
+  AIM.res = { good, t: performance.now() }; if (good) { let i; do i = (Math.random() * PRAISE.length) | 0; while (i === praised); praised = i; $('cueT').textContent = PRAISE[i] + (S.streak ? ' x' + (S.streak + 1) : ''); haptic(); room.nod(E, .13); sRoom('clap', .07 + .012 * Math.min(8, S.streak), { from: .05 + Math.random() * .5, len: 1.1, over: .7, rate: .95 + Math.random() * .1 }); glow('trick'); } else $('cueT').textContent = 'HOLD ON'; $('cue').className = 'show ride word ' + (good ? 'good' : 'bad'); S.praise = .45;
   if (!good) { S.streak = 0; S.missed++; return; } S.missed = 0; S.landed++; S.streak++; if (!S.sig && S.tricks >= SIG.tricks && S.style >= SIG.style && S.streak >= SIG.run) { S.sig = true; return trickUnlock(4); } for (let t = 3; t >= 1; t--) if (S.streak >= (t === 1 && !S.tricks ? 2 : TIER_AT[t])) { if (t > (S.earned || 0)) trickUnlock(t); break; } }
 function startTrick(n, name, dur) {
   S.trickReady = false; S.trick = { n, t: 0, dur }; S.lastTrick = n; S.tricks++; trickCue(false); S.trick.lvl = mode === 'ride' ? S.trickTier || 1 : 2; S.trick.peak = dur * peakOf(n); if (stageName !== 'club' && mode === 'ride' && !(S.air > .05)) { const sh = SHOTS[n], a = Math.atan2(-S.px, -33 - S.pz), off = k => Math.abs(Math.atan2(Math.sin(S.heading + k * sh.side - a), Math.cos(S.heading + k * sh.side - a))); S.flip = sh && !sh.turn && off(-1) < off(1) ? -1 : 1; }   /* the camera stands on whichever side has the stands behind the rider */ crowdUp(S.trick.lvl, S.trick.peak);
@@ -572,14 +573,14 @@ function step(dt) {
       const dirs = [{ n: 'fwd', mx: 0, mf: 1, cue: 'LEAN BACK' }, { n: 'back', mx: 0, mf: -1, cue: 'LEAN FORWARD' }, { n: 'left', mx: -1, mf: 0, cue: 'LEAN RIGHT' }, { n: 'right', mx: 1, mf: 0, cue: 'LEAN LEFT' }];
       const pool = S.calls < 2 && !S.trick ? dirs.filter(x => x.mx && x.n !== S.was[0]) : S.was[0] && S.was[0] === S.was[1] ? dirs.filter(x => x.n !== S.was[0]) : dirs, d = pool[(Math.random() * pool.length) | 0];   // the first two are always one side, then the other. Never the same way three times
       const chain = S.chainNext; S.chainNext = false; if (!S.trick) { S.calls++; S.was = [d.n, S.was[0]]; S.praise = 0; }
-      S.move = { ...d, phase: 'windup', p: 0, ticks: 0, wT: EASE.warn() * WIND_SLOW * (S.trick ? 1 : S.fresh ? 1.4 : chain ? .6 : 1), aT: .6, imp: EASE.kick() };
-      if (S.trick) Object.assign(S.move, { free: true, wT: .24 }); else { S.fresh = false;   /* the first call after a trick comes soon, and warns you longer */ { const c = document.body.classList; if (c.contains('shout') && !c.contains('up')) banner('', ''); }   /* a trick's name is gone before the next call is said */ $('cueT').textContent = d.cue; $('cue').className = 'show ride ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL'); AIM.d = d.mf ? [0, d.mf] : [-d.mx, 0]; AIM.res = null; }
+      S.move = { ...d, phase: 'windup', p: 0, ticks: 0, wT: EASE.warn() * WIND_SLOW * (S.trick ? 1 : S.fresh ? 1.35 : chain ? .7 : 1), aT: THROW, imp: EASE.kick() };
+      if (S.trick) Object.assign(S.move, { free: true, wT: .24, aT: .6 }); else { S.fresh = false;   /* the first call after a trick comes soon, and warns you longer */ { const c = document.body.classList; if (c.contains('shout') && !c.contains('up')) banner('', ''); }   /* a trick's name is gone before the next call is said */ $('cueT').textContent = d.cue; $('cue').className = 'show ride ' + (d.mf === 1 ? 'dD' : d.mf === -1 ? 'dU' : d.mx === -1 ? 'dR' : 'dL'); AIM.d = d.mf ? [0, d.mf] : [-d.mx, 0]; AIM.res = null; }
     }
     // run the move
     let mp = 0, mx = 0, mf = 0, coil = 0;
     if (S.move) {
       const m = S.move; m.p += dte;
-      if (m.phase === 'windup') { const set = !m.free && lean.x * m.mf - lean.z * m.mx > .35; if (!m.free) $('cue').classList.toggle('good', set); if (set && m.p > m.wT * .22) m.p += dte * .8;   // swiped the right way already: the marks say so at once, and the buck does not keep you waiting
+      if (m.phase === 'windup') { const set = !m.free && lean.x * m.mf - lean.z * m.mx > .35; if (!m.free) $('cue').classList.toggle('good', set); if (set && m.p > m.wT * .22) m.p += dte * SNAP;   // swiped the right way already: the marks say so at once, and the buck does not keep you waiting
         coil = Math.min(1, m.p / m.wT); if (!m.free) while (m.ticks < 3 && coil > .06 + m.ticks * .31) sTick(m.ticks++); if (m.p >= m.wT) { m.phase = 'active'; m.p = 0; sWhoosh(); } }
       else if (m.phase === 'active') {
         mp = Math.min(1, m.p / m.aT); mx = m.mx; mf = m.mf;
@@ -595,7 +596,7 @@ function step(dt) {
         if (!m.free && !m.told) { $('cue').classList.toggle('good', good); $('cue').classList.toggle('bad', !good && Math.abs(lean.x) + Math.abs(lean.z) > .4); }
         if (m.p >= m.aT) { m.phase = 'done'; S.move = null; if (!m.free && !m.told) $('cue').className = mode === 'ride' ? 'ride' : '';
           if (m.free) trickBuck(); else if (!m.told) leanResult((m.best || 0) > .35); S.shake = Math.max(S.shake, .3); dustBurst(bull ? bull.root.position : new THREE.Vector3()); sThud(false);
-          const comboP = Math.min(.4, Math.max(0, (S.t - rookie * 2 - 13) * .04));
+          const comboP = Math.min(.4, Math.max(0, (S.t - rookie * 2 - 10) * .04));
           if (S.trick) S.nextMove = .08; else if (m.free) S.nextMove = breather(); else if (Math.random() < comboP) { S.chainNext = true; S.nextMove = .14; } else { S.nextMove = EASE.gap(); } }
       }
     }
@@ -606,7 +607,7 @@ function step(dt) {
     if (!S.move) { S.bf *= 1 - dt * .45; S.bx *= 1 - dt * .45; }
     const inTrick = !!S.trick; if (inTrick) { const h = 1 - Math.min(1, dt * 3); S.bf *= h; S.bx *= h; S.bvf *= h; S.bvx *= h; }
     // dramatic bull motion
-    const AMP = Math.max(S.trick ? .74 : 0, .42 + .58 * Math.min(1, S.t / 26)) * (S.trick && MOVES[S.trick.n] ? 1 - (1 - (MOVES[S.trick.n].calm || 1)) * ez(tE) : 1);   // gentle at first, full fury by the third gear, and never gentle under a trick
+    const AMP = Math.max(S.trick ? .74 : 0, .56 + .44 * Math.min(1, S.t / 16)) * (S.trick && MOVES[S.trick.n] ? 1 - (1 - (MOVES[S.trick.n].calm || 1)) * ez(tE) : 1);   // gentle at first, full fury by the third gear, and never gentle under a trick
     if (S.move && S.move.phase === 'active') coil = Math.max(0, 1 - mp * 2.6) ** 2;
     const swing = Math.sin(Math.PI * mp), cm = S.move ? S.move : null;
     const tell = cm && !cm.free ? ramp(1.75, 1, 4, 24) : 1;   // early on the bull shows its hand: it leans the other way first, big and clear
