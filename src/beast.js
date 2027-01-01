@@ -3,8 +3,8 @@
 // These are only the rules: who asks for what, when, and what an answer does. game.js draws it and moves the animal.
 const lerp = (a, b, k) => a + (b - a) * k, soft = (t, t0, t1) => { const x = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return x * x * (3 - 2 * x); };
 export const RULE = {
-  warn: t => lerp(1.02, .62, soft(t, 3, 22)),   // seconds from the first sign to the beat
-  gap: t => lerp(.56, .38, soft(t, 3, 22)),     // seconds of rest after an answer
+  warn: t => lerp(.84, .56, soft(t, 2, 18)),   // seconds from the first sign to the beat
+  gap: t => lerp(.32, .24, soft(t, 2, 18)),     // seconds of rest after an answer
   perfect: [-.11, .14], ok: [-.26, t => lerp(.48, .34, soft(t, 8, 36))],        // seconds either side of the beat. A little more room on the late side: thumbs and screens are late, never early
   hit: { perfect: .092, good: .066 },           // how much grip an answer takes
   dizzy: .8,                                    // a fully dizzy rider loses this much more
@@ -12,7 +12,7 @@ export const RULE = {
   trick: .17, dig: .24,                         // what your own trick takes, and the one time the rider digs in
 };
 const KINDS = ['left', 'right', 'buck'];
-export const newBeast = () => ({ call: null, wait: .8, n: 0, was: [], chain: false, dizzy: 0, act: null, dug: false, hold: 0, side: 0, fore: 0, vs: 0, vf: 0, spin: 0 });
+export const newBeast = () => ({ call: null, wait: .35, n: 0, was: [], chain: false, dizzy: 0, act: null, dug: false, hold: 0, side: 0, fore: 0, vs: 0, vf: 0, spin: 0 });
 
 // time goes by. Returns what just happened: 'call' (a new one starts), 'late' (nobody answered), 'gone' (the rider is worn out), or ''
 export function runBeast(S, dt, spinning, rnd = Math.random) {
@@ -39,7 +39,7 @@ export function judge(S, kind) {
 export function settle(S, res, rnd = Math.random) {
   const B = S.B, o = { big: false, dug: false, gone: false }; B.call = null; B.wait = RULE.gap(S.t);
   if (res === 'perfect' || res === 'good') { o.big = B.dizzy > .55; S.herGrip -= RULE.hit[res] * (1 + RULE.dizzy * B.dizzy); B.dizzy *= .2; S.bstreak++;
-    if (S.t > 14 && rnd() < Math.min(.35, (S.t - 14) * .03)) { B.chain = true; B.wait = .20; } }   // later on two calls can come back to back
+    if (S.t > 10 && rnd() < Math.min(.35, (S.t - 10) * .03)) { B.chain = true; B.wait = .20; } }   // later on two calls can come back to back
   else { S.herGrip = Math.min(1, S.herGrip + RULE.back * Math.max(0, 1 - S.t / 60)); B.dizzy *= .5; B.hold = .8; S.bstreak = 0; }
   return dig(S, o);
 }
