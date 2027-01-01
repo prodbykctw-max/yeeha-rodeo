@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildBull, horseReady } from './actors.js';
 import { buildRider, loadRider, RIDERS } from './rider.js';
-import { solid as outside } from './solid.js';
+import { solid as outside, hide } from './solid.js';
 import { buildDust } from './dust.js';
 import { LITE, WEAK, pack, idle, expect, pictureAgain } from './data.js';
 import { clubReady, buildClub, buildMech, mirror, smile } from './stages.js';
@@ -69,7 +69,7 @@ function makeWorld(st, lk) {
   if (!noEnv) noEnv = pm.fromScene(new THREE.Scene(), .02, .1, 200); scene.environment = noEnv.texture; scene.environmentIntensity = 0;
   let mech = null, bull = null, mount, hard, dust = null;
   if (st === 'club') { mech = buildMech(lk); mech.root.position.y = .34; scene.add(mech.root); mount = mech.seat; hard = outside(mech.pivot, mount); still(scene, mech.pivot, [mech.seat]); still(scene, mech.turn, [mech.seat]); still(scene, mech.lift, [mech.seat]); still(scene, mech.root, [mech.pivot, mech.turn, mech.lift, ...mech.links.map(l => l.g)]); }
-  else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; { const at = outside(bull.body, mount), q = bull.body.scale, t = new THREE.Vector3(); hard = (p, n) => { const d = at(t.set(p.x / q.x, p.y / q.y, p.z / q.z), n); if (n) n.set(n.x / q.x, n.y / q.y, n.z / q.z).normalize(); return d; }; }   /* the hide gives with the body */ dust = buildDust(scene, lk === 'bayonetta' ? 0xe2c59d : 0xc99a68, stageObj.sunDir); }
+  else { bull = buildBull(lk); scene.add(bull.root); mount = bull.seat; { const at = outside(bull.body, mount), q = bull.body.scale, t = new THREE.Vector3(), skin = hide(bull.body, mount, at, q); hard = (p, n) => { let d = at(t.set(p.x / q.x, p.y / q.y, p.z / q.z), n); if (skin) d -= skin.out(t); if (n) n.set(n.x / q.x, n.y / q.y, n.z / q.z).normalize(); return d; }; hard.look = skin && skin.look; }   /* the hide gives with the body */ dust = buildDust(scene, lk === 'bayonetta' ? 0xe2c59d : 0xc99a68, stageObj.sunDir); }
   const toss = buildToss(scene, stageObj.crowds, hatShape(), stageObj.toss);
   const puffs = []; for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, color: st === 'club' ? 0x4a4046 : lk === 'bayonetta' ? 0x8f7048 : 0x5c3a20, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); puffs.push({ sp, vx: 0, vy: 0, vz: 0 }); }
   const Lp = Object.assign({}, L); if (st === 'rodeo' && lk === 'bayonetta') { Lp.bloom = [.06, .4, 1.0]; Lp.grade = Object.assign({}, L.grade, { sat: 1.3, contrast: 1.34, vig: .2, lift: [0, 0, 0], gain: [1, 1, 1] }); }
